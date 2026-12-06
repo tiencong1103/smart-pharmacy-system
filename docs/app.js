@@ -1,3 +1,4 @@
+import { installDemoFeedback } from "./messaging-demo/feedback.js";
 import { customerProfile, saveCustomerProfile } from "./messaging-demo/workflow.js?v=health-all-1";
 import { installCustomerOrders } from "./customer-orders.js?v=health-all-1";
 import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.js";
@@ -11,6 +12,11 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
   const esc = (v = '') => String(v);
   const setStatus = (sel, value, tone = '') => $$(sel).forEach(n => { n.textContent = value; n.dataset.tone = tone; });
   const jsonRead = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
+  installDemoFeedback($('#customerFeedbackButton'), $('#customerFeedbackDialog'), 'customer', () => jsonRead(STORE.profile, null)?.email);
+  $('#profileFeedbackButton').onclick = () => $('#customerFeedbackButton').click();
+  $('#customerFeedbackButton').addEventListener('click', () => {
+    $('.primary-nav').classList.remove('is-open'); $('.menu-toggle').setAttribute('aria-expanded', 'false');
+  });
   const refreshCustomerOrders = installCustomerOrders(() => jsonRead(STORE.profile, null)?.email);
   const saveChats = () => { try { localStorage.setItem(STORE.chats, JSON.stringify(state.conversations)); return true; } catch { setStatus('[data-chat-status]', 'Không lưu được vào localStorage. Thử xóa bớt hội thoại hoặc ảnh.', 'error'); return false; } };
   const routeLink = (route) => { location.hash = route; };

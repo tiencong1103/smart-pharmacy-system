@@ -394,3 +394,8 @@ body{font-family:var(--font);font-size:17px;line-height:1.6}
   .chat-header .chat-person{flex:1 1 150px}
   .chat-header .chat-detail-link{margin-left:auto}
 }
+
+.primary-nav .feedback-trigger { border: 0; background: transparent; padding: 10px 0; font: inherit; font-size: 16px; color: #42545b; cursor: pointer; white-space: nowrap; }
+.primary-nav .feedback-trigger:hover { color: var(--teal); text-decoration: underline; text-underline-offset: 5px; }
+@media(max-width:800px){ .primary-nav .feedback-trigger { min-height: 48px; text-align: left; } }
+@media(min-width:801px) and (max-width:1250px){ .header-inner { gap: 20px; } .primary-nav { gap: 18px; } .header-cta { display: none; } }
