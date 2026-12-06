@@ -1,3 +1,5 @@
+import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.js";
+
 (() => {
   'use strict';
   const $ = (s, root = document) => root.querySelector(s);
@@ -71,6 +73,7 @@
     const id = `${el.type}/${el.id}`;
     return { id, name: tags.name || tags['name:vi'] || tags.brand || 'Nhà thuốc (chưa có tên trên OpenStreetMap)', address: address || 'OpenStreetMap chưa có địa chỉ chi tiết', phone: tags.phone || tags['contact:phone'] || '', hours: tags.opening_hours || '', point, source: 'OpenStreetMap' };
   }
+  prefetchNearbyPharmacies();
   const geocodeCache = new Map(); let lastGeocodeAt = 0;
   async function geocode(query, signal) {
     const key = query.trim().toLocaleLowerCase('vi'); if (geocodeCache.has(key)) return geocodeCache.get(key);
@@ -82,12 +85,11 @@
     const data = await res.json(); if (!data.length) throw new Error('Không tìm thấy địa chỉ. Hãy thử tên đường, phường hoặc thành phố cụ thể hơn.');
     const point={ latitude: Number(data[0].lat), longitude: Number(data[0].lon), label: data[0].display_name }; geocodeCache.set(key,point); return point;
   }
-  async function overpass(point, radius, signal) {
-    const around = `["amenity"="pharmacy"](around:${radius},${point.latitude},${point.longitude})`;
-    const query = `[out:json][timeout:25];(node${around};way${around};relation${around};);out center tags;`;
-    const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', Accept: 'application/json' }, body: new URLSearchParams({ data: query }), signal });
-    if (!res.ok) throw new Error(`Overpass API trả HTTP ${res.status}`);
-    const data = await res.json(); return (data.elements || []).map(pharmacyFromOsm).filter(Boolean).map(p => ({ ...p, distance: haversine(point, p.point) })).sort((a,b) => a.distance-b.distance);
+  async function nearby(point, radius, signal) {
+    const data = await findNearbyPharmacies(point, radius, signal);
+    return { ...data, items: data.elements.map(pharmacyFromOsm).filter(Boolean)
+      .map(p => ({ ...p, distance: haversine(point, p.point) }))
+      .filter(p => p.distance <= radius).sort((a, b) => a.distance - b.distance) };
   }
   function drawResults(items, point) {
     clearMarkers(); state.pharmacies = items;
@@ -120,13 +122,14 @@
     setStatus('[data-search-status]','Đang xác định điểm và tìm dữ liệu OpenStreetMap…'); $('[data-result-count]').textContent='Đang tìm…'; $('[data-map-help]').textContent='Đang tải nhà thuốc từ OpenStreetMap…';
     try {
       const point = coords || await geocode(query.trim(), signal); if(signal.aborted)return;
-      setCenter(point); const items = await overpass(point, state.radius, signal); if(signal.aborted)return;
+      setCenter(point); const data = await nearby(point, state.radius, signal); if(signal.aborted)return;
+      const items = data.items;
       drawResults(items, point); const where=point.label ? ` gần ${point.label.split(',').slice(0,2).join(',')}` : '';
-      setStatus('[data-search-status]',items.length ? `Tìm thấy ${items.length} nhà thuốc${where}. Dữ liệu lấy trực tiếp từ OpenStreetMap.` : `Không có kết quả OSM trong bán kính ${distanceLabel(state.radius)}${where}.`,items.length?'success':'');
+      setStatus('[data-search-status]',items.length ? `Tìm thấy ${items.length} nhà thuốc${where}. Dữ liệu nhà thuốc từ OpenStreetMap.` : `Không có kết quả OSM trong bán kính ${distanceLabel(state.radius)}${where}.`,items.length?'success':'');
       $('[data-map-help]').textContent='Chọn marker hoặc thẻ kết quả để xem chi tiết. Bản đồ và kết quả lấy từ OpenStreetMap.';
       setStatus('[data-map-status]',`${items.length} marker từ OpenStreetMap.`);
     } catch(err) { if(signal.aborted)return; clearMarkers(); state.pharmacies=[]; $('[data-results]').replaceChildren(); const box=document.createElement('div');box.className='empty-state';const h=document.createElement('h3');h.textContent='Không thể tải kết quả thật';const p=document.createElement('p');p.textContent=`${err.message} Kiểm tra kết nối hoặc thử lại sau.`;box.append(h,p);$('[data-results]').append(box);$('[data-result-count]').textContent='Dịch vụ chưa phản hồi';setStatus('[data-search-status]',`Không tải được dữ liệu dịch vụ bản đồ: ${err.message}`,'error');$('[data-map-help]').textContent='Không có dữ liệu được xác nhận; hãy thử lại sau.';
-    } finally { if(button)button.disabled=false; }
+    } finally { if(button && searchController.signal === signal)button.disabled=false; }
   }
   $$('[data-search-form]').forEach(form=>form.addEventListener('submit',e=>{e.preventDefault();const query=form.querySelector('[name=q]').value;$$('[data-search-form] [name=q]').forEach(i=>i.value=query);if(location.hash!=='#search')routeLink('search');setTimeout(()=>runSearch(query),0);}));
   $('#search-radius').addEventListener('change',()=>{state.radius=Number($('#search-radius').value);if(state.center)runSearch('',state.center);});
