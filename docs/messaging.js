@@ -1,3 +1,4 @@
+import { installEnterToSend } from "./chat-keyboard.js";
 import { apiRequest } from './api-client.js';
 import { escapeHtml as esc } from './api-ui.js';
 
@@ -37,6 +38,7 @@ export function mountMessaging(root, { role, request = apiRequest, search = '', 
   const api = (path, options) => request('/api/messaging' + path, options);
   const status = $('[data-status]');
   const compose = $('[data-compose]');
+  installEnterToSend(compose.elements.body, compose);
   let active = null, threads = [], messages = [], more = false, disposed = false, draftText = draft;
   let generation = 0, refreshRequest = 0;
   const peer = thread => customer ? thread.pharmacyName : thread.customerName;
