@@ -6,14 +6,14 @@ Smart Pharmacy kết nối khách hàng với nhà thuốc. Khách có thể tì
 
 | Trang | Đường dẫn | Tài khoản demo |
 | --- | --- | --- |
-| Khách hàng | [Trang tìm nhà thuốc](https://tiencong1103.github.io/a/) | Có thể tìm nhà thuốc mà không đăng nhập |
-| Chủ nhà thuốc | [Khu vực chủ nhà thuốc](https://tiencong1103.github.io/a/pharmacy/) | `test@gmail.com` / `test1234` |
-| Quản trị viên | [Trang Admin](https://tiencong1103.github.io/a/admin/) | `admin@smartpharmacy.vn` / `admin123` |
-| Dữ liệu mẫu | [Trang demo tin nhắn, đơn hàng và hóa đơn](https://tiencong1103.github.io/a/messaging-demo/) | Mở trực tiếp |
+| Khách hàng | [Trang tìm nhà thuốc](https://tiencong1103.github.io/smart-pharmacy-system/) | Có thể tìm nhà thuốc mà không đăng nhập |
+| Chủ nhà thuốc | [Khu vực chủ nhà thuốc](https://tiencong1103.github.io/smart-pharmacy-system/pharmacy/) | `test@gmail.com` / `test1234` |
+| Quản trị viên | [Trang Admin](https://tiencong1103.github.io/smart-pharmacy-system/admin/) | `admin@smartpharmacy.vn` / `admin123` |
+| Dữ liệu mẫu | [Trang demo tin nhắn, đơn hàng và hóa đơn](https://tiencong1103.github.io/smart-pharmacy-system/messaging-demo/) | Mở trực tiếp |
 
-Nếu GitHub Pages đang dùng nhánh khác, vào **Settings → Pages**, chọn **Deploy from a branch**, chọn nhánh **`pharmacy-messaging-demo`** và thư mục **`/docs`**, rồi bấm **Save**. Sau khi triển khai xong, bấm **Visit site**.
+Nếu GitHub Pages đang dùng nhánh khác, vào **Settings → Pages**, chọn **Deploy from a branch**, chọn nhánh **`main`** và thư mục **`/docs`**, rồi bấm **Save**. Sau khi triển khai xong, bấm **Visit site**.
 
-Để chạy bản tĩnh trên máy, chuyển sang nhánh `pharmacy-messaging-demo`, rồi chạy lệnh sau trong thư mục gốc của repo. Cần Node.js để chạy `npx`.
+Để chạy bản tĩnh trên máy, chuyển sang nhánh `main`, rồi chạy lệnh sau trong thư mục gốc của repo. Cần Node.js để chạy `npx`.
 
 ```bash
 npx --yes http-server docs -p 8000
@@ -23,10 +23,11 @@ Mở [trang khách hàng](http://localhost:8000/), [trang nhà thuốc](http://l
 
 ## Các luồng có thể thử
 
-- **Tìm nhà thuốc và đọc ảnh đơn.** Ở trang khách hàng, chọn **Tìm gần nhất** hoặc **Đơn thuốc và nhà thuốc gần đây**. Vị trí và bán kính quyết định kết quả. Bạn có thể tải ảnh để đọc danh sách thuốc và kiểm tra mã đơn điện tử. Nếu OCR không nhận ra mã, web hiện **Không tìm thấy mã đơn thuốc điện tử trong ảnh**.
-- **Tin nhắn.** Khách chọn **Nhắn tin** tại một nhà thuốc hoặc mở **Tin nhắn** ở góc dưới. Chủ nhà thuốc mở **Hộp thư nhà thuốc** trong thanh quản lý. Trên bản GitHub Pages, chat khách hàng dùng phản hồi mô phỏng và hộp thư nhà thuốc dùng hội thoại mẫu. Trang dữ liệu mẫu cho phép thử gửi và trả lời giữa hai vai trong cùng một tab.
-- **Tạo đơn và xem hóa đơn.** Mở hai tab trên cùng trình duyệt. Đăng nhập tài khoản thử ở trang khách hàng và trang chủ nhà thuốc. Nhà thuốc nhập email tài khoản khách demo, sản phẩm, số lượng, đơn giá, thuế GTGT và hình thức nhận hàng. Bấm **Kiểm tra đơn hàng** để gửi bản kiểm tra. Khách bấm **Xác nhận đơn này** trong thông báo hoặc mở **Đơn & hóa đơn**. Sau đó nhà thuốc bấm **Xác nhận và phát hành hóa đơn**. Khách xem hóa đơn trong **Đơn & hóa đơn**, nhà thuốc xem trong **Lịch sử đơn hàng**.
-- **Hồ sơ khách và phản hồi.** Khách có thể dùng **Hồ sơ khách hàng** để nhập dữ liệu mẫu. Để thử chia sẻ tiền sử bệnh và dị ứng, nhập email tài khoản chủ nhà thuốc và đánh dấu đồng ý, rồi chọn hội thoại **Khách hàng #MẪU01** và bấm **⋯** ở hộp thư nhà thuốc. Cả hai vai có mục **Gửi phản hồi**. Admin xem phản hồi trong **Phản hồi demo** trên cùng trình duyệt. Chỉ dùng dữ liệu mẫu cho luồng này.
+- **Tìm nhà thuốc.** Nhập địa chỉ hoặc dùng vị trí hiện tại, chọn bán kính và tìm nhà thuốc. Giao diện ưu tiên danh mục có sẵn và kết quả đã lưu; dịch vụ trực tiếp được dùng khi cần. Chọn nhà thuốc để xem thông tin, chỉ đường hoặc nhắn tin.
+- **Hộp thư nhà thuốc.** Khách tạo hồ sơ demo có email trong **Hồ sơ**, rồi nhắn tới một nhà thuốc từ kết quả tìm kiếm. Chủ nhà thuốc đăng nhập ở `/pharmacy/`, liên kết đúng nhà thuốc có sẵn trên bản đồ trong phần thông tin, rồi mở **Hộp thư nhà thuốc**. Hai tab trên cùng trình duyệt đọc chung hội thoại và có thể gửi, trả lời bằng chữ hoặc ảnh. Đây là dữ liệu cục bộ, chưa gửi qua máy chủ hoặc sang thiết bị khác.
+- **Tạo đơn và xem hóa đơn.** Mở trang khách và trang nhà thuốc trong hai tab trên cùng trình duyệt. Khách lưu hồ sơ demo có email. Nhà thuốc chọn **Tạo đơn hàng**, nhập email đó, thêm sản phẩm, số lượng, đơn giá, thuế GTGT và hình thức nhận hàng. **Giao tận nơi** yêu cầu địa chỉ. Bấm **Kiểm tra đơn hàng** để gửi cho khách; nhà thuốc chưa thể phát hành hóa đơn lúc này. Khách xác nhận trong thông báo hoặc **Hồ sơ → Đơn & hóa đơn**, sau đó nhà thuốc mới bấm **Xác nhận và phát hành hóa đơn**. Nhà thuốc mở lại hóa đơn tại **Lịch sử bán hàng**, khách xem tại **Đơn & hóa đơn**.
+- **Tiền sử bệnh và dị ứng.** Trong **Hồ sơ → Chỉnh sửa hồ sơ**, khách nhập số điện thoại, địa chỉ, tiền sử bệnh và dị ứng. Muốn chia sẻ thông tin sức khỏe, nhập email nhà thuốc và đánh dấu đồng ý. Nhà thuốc chọn cuộc trò chuyện của khách, bấm **⋯** bên cạnh khung chat để xem. Bỏ chọn đồng ý sẽ ngừng hiển thị thông tin đó bên nhà thuốc. Chỉ dùng dữ liệu mẫu trong chế độ demo lưu trên trình duyệt.
+- **Phản hồi của nhà thuốc.** Mở **Gửi phản hồi** trong thanh quản lý, nhập nội dung và gửi. Phản hồi được lưu trên trình duyệt; Admin demo trên cùng trình duyệt có thể đọc trong **Phản hồi demo**.
 - **Thông báo đơn mới.** Trên trang dữ liệu mẫu, ở khung **Đơn hàng của nhà thuốc**, bấm **Tạo đơn mới demo**. Mở đơn trong thông báo để xem chi tiết và hóa đơn. Trang này dùng dữ liệu giả và đặt lại khi tải lại.
 - **Quản trị.** Trang Admin demo có quản lý tài khoản và duyệt hồ sơ nhà thuốc. Để thử dữ liệu hồ sơ vừa gửi, dùng chung trình duyệt cho trang nhà thuốc và trang Admin.
 

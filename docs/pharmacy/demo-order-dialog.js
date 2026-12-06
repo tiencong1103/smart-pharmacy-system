@@ -1,6 +1,6 @@
 import { escapeHtml as esc } from '../api-ui.js';
 import { invoiceMarkup } from '../invoice-markup.js';
-import { advanceDemoOrder, invoiceData, listDemoOrders, sendDemoOrder, watchDemoOrders } from '../messaging-demo/workflow.js';
+import { advanceDemoOrder, invoiceData, listDemoOrders, sendDemoOrder, watchDemoOrders } from '../messaging-demo/workflow.js?v=owner-tools-1';
 
 const storageKey = 'smartPharmacyManualDemoOrders_v1';
 const money = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });

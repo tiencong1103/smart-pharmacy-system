@@ -52,14 +52,16 @@ export function listDemoOrders(role, email) {
 }
 
 function recipientExists(email) {
-  return (read('smartPharmacyAccounts') || []).some(account =>
+  const profile = read('smart-pharmacy.demo.profile.v1');
+  return (Boolean(accountKey(email)) && accountKey(profile?.email) === accountKey(email)) ||
+    (read('smartPharmacyAccounts') || []).some(account =>
     account.role === 'customer' && accountKey(account.email) === accountKey(email));
 }
 
 export function sendDemoOrder(draft) {
   const customerEmail = accountKey(draft.customerEmail);
   if (!recipientExists(customerEmail)) {
-    throw new Error('Chưa thấy tài khoản khách hàng này. Hãy mở tài khoản khách demo trên cùng trình duyệt.');
+    throw new Error('Chưa thấy khách hàng này. Hãy tạo hồ sơ khách demo có email trên cùng trình duyệt.');
   }
   const key = orderPrefix + draft.id;
   if (read(key)) throw new Error('Đơn này đã được gửi.');

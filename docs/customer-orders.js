@@ -1,0 +1,73 @@
+import { escapeHtml as esc, money } from './api-ui.js';
+import { invoiceMarkup } from './invoice-markup.js';
+import { advanceDemoOrder, invoiceData, listDemoOrders, watchDemoOrders } from './messaging-demo/workflow.js?v=owner-tools-1';
+
+// The static demo shares orders between customer and pharmacy tabs in this browser.
+export function installCustomerOrders(getEmail) {
+  const button = document.querySelector('[data-customer-orders]');
+  const dialog = document.querySelector('#customerOrdersDialog');
+  const list = dialog.querySelector('[data-customer-order-list]');
+  const invoice = dialog.querySelector('[data-customer-invoice]');
+  const status = dialog.querySelector('[role=status]');
+  const seen = new Set();
+
+  function render() {
+    invoice.replaceChildren();
+    const orders = listDemoOrders('customer', getEmail());
+    list.innerHTML = orders.length ? orders.map(order => `<article class="demo-flow-order">
+      <h3>${esc(order.pharmacy.name)}</h3><p>${esc(order.id)}</p>
+      <p>${order.fulfillment === 'delivery' ? 'Giao tận nơi' : 'Nhận tại nhà thuốc'} · ${esc(order.address || '')}</p>
+      <ul>${order.items.map(item => `<li>${esc(item.product)} × ${item.quantity} · ${money(item.unitPrice)}</li>`).join('')}</ul>
+      <p>Thuế GTGT: ${money(order.vat || 0)} · Tổng tiền: <strong>${money(order.total)}</strong></p>
+      ${order.state === 'awaiting_customer' ? `<button type="button" class="button button-primary" data-confirm-order="${esc(order.id)}">Xác nhận đơn hàng</button>`
+        : order.state === 'issued' ? `<button type="button" class="button button-secondary" data-invoice="${esc(order.id)}">Xem hóa đơn</button>`
+        : '<p>Đã xác nhận. Chờ nhà thuốc phát hành hóa đơn.</p>'}
+    </article>`).join('') : '<p>Chưa có đơn hàng từ nhà thuốc.</p>';
+  }
+
+  function refresh(autoOpen = false) {
+    try {
+      const email = getEmail();
+      if (!email) { if (dialog.open) dialog.close(); button.textContent = 'Đơn & hóa đơn'; return; }
+      const pending = listDemoOrders('customer', email).filter(order => order.state === 'awaiting_customer');
+      button.textContent = pending.length ? `Đơn chờ xác nhận (${pending.length})` : 'Đơn & hóa đơn';
+      if (dialog.open) render();
+      if (autoOpen && pending.some(order => !seen.has(order.id)) && !document.querySelector('dialog[open]')) {
+        pending.forEach(order => seen.add(order.id)); render();
+        status.textContent = 'Nhà thuốc vừa gửi đơn để bạn kiểm tra và xác nhận.';
+        dialog.showModal();
+      }
+    } catch { status.textContent = 'Chưa đọc được đơn hàng lưu trên trình duyệt này.'; }
+  }
+
+  button.onclick = () => {
+    if (!getEmail()) {
+      document.querySelector('[data-profile-status]').textContent = 'Hãy tạo hồ sơ demo có email để nhận và xác nhận đơn hàng.';
+      document.querySelector('[data-signin]').click(); return;
+    }
+    try { render(); status.textContent = ''; dialog.showModal(); }
+    catch { status.textContent = 'Chưa đọc được đơn hàng.'; }
+  };
+  dialog.querySelector('[data-close-orders]').onclick = () => dialog.close();
+  list.onclick = event => {
+    const confirm = event.target.closest('[data-confirm-order]');
+    const view = event.target.closest('[data-invoice]');
+    try {
+      if (confirm) {
+        advanceDemoOrder(confirm.dataset.confirmOrder, 'customer', getEmail());
+        render(); refresh(); status.textContent = 'Đã xác nhận. Nhà thuốc có thể phát hành hóa đơn.';
+      }
+      if (view) {
+        const order = listDemoOrders('customer', getEmail()).find(item => item.id === view.dataset.invoice && item.state === 'issued');
+        if (!order) return;
+        invoice.innerHTML = invoiceMarkup(invoiceData(order)); invoice.scrollIntoView({ block: 'nearest' });
+      }
+    } catch (error) { status.textContent = error.message; }
+  };
+  watchDemoOrders(() => refresh(true));
+  window.addEventListener('storage', event => {
+    if (event.key === 'smart-pharmacy.demo.profile.v1') refresh(true);
+  });
+  refresh(true);
+  return refresh;
+}
