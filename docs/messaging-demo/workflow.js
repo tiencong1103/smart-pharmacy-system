@@ -14,19 +14,16 @@ export function customerProfile(email) {
 }
 
 export function saveCustomerProfile(email, values) {
-  const { phone, address, history, allergies, shareWith, consent } = values;
-  const recipient = consent ? accountKey(shareWith) : '';
-  if (consent && !recipient) throw new Error('Hãy nhập email nhà thuốc được phép xem thông tin.');
+  const { phone, address, history, allergies } = values;
   localStorage.setItem(profilePrefix + accountKey(email), JSON.stringify({
     phone: phone.trim(), address: address.trim(), history: history.trim(), allergies: allergies.trim(),
-    shareWith: recipient,
   }));
 }
 
 export function sharedHealth(customerEmail, ownerEmail) {
   if (!customerEmail || !ownerEmail) return null;
   const profile = customerProfile(customerEmail);
-  if (profile.shareWith !== accountKey(ownerEmail)) return null;
+  if (!profile.history && !profile.allergies) return null;
   return { history: profile.history, allergies: profile.allergies };
 }
 

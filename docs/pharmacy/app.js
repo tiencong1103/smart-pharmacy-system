@@ -1,6 +1,6 @@
-import { installDemoOrderDialog } from './demo-order-dialog.js?v=owner-tools-1';
+import { installDemoOrderDialog } from './demo-order-dialog.js?v=health-all-1';
 import { renderSalesHistory } from './sales-history.js';
-import { saveFeedback, sharedHealth } from '../messaging-demo/workflow.js?v=owner-tools-1';
+import { saveFeedback, sharedHealth } from '../messaging-demo/workflow.js?v=health-all-1';
 
 (() => {
   'use strict';
@@ -34,12 +34,12 @@ const imageViewer=$('#pharmacyImageViewer');imageViewer?.querySelector('[data-cl
     const target = $('#ownerCustomerHealthContent'); target.replaceChildren();
     try {
       const health = sharedHealth(conversation.customerEmail, read(KEYS.session, null)?.email);
-      if (!health) target.textContent = 'Khách hàng chưa chia sẻ tiền sử bệnh và dị ứng với nhà thuốc này.';
+      if (!health) target.textContent = 'Khách hàng chưa cập nhật tiền sử bệnh và dị ứng.';
       else for (const [label, value] of [['Tiền sử bệnh', health.history], ['Dị ứng', health.allergies]]) {
         const line = document.createElement('p'), title = document.createElement('strong');
         title.textContent = label + ': '; line.append(title, document.createTextNode(value || 'Chưa nhập')); target.append(line);
       }
-    } catch { target.textContent = 'Chưa đọc được thông tin đã chia sẻ.'; }
+    } catch { target.textContent = 'Chưa đọc được thông tin sức khỏe của khách hàng.'; }
     if (!$('#ownerCustomerHealthDialog').open) $('#ownerCustomerHealthDialog').showModal();
   }
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

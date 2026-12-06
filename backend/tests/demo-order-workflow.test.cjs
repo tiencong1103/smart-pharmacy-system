@@ -29,16 +29,17 @@ test('static order approval and health sharing in the redesigned interface', asy
     assert.throws(() => flow.advanceDemoOrder(draft.id, 'pharmacy', 'seller@example.com'));
     assert.throws(() => flow.sendDemoOrder({ ...draft, id: 'unknown-buyer', customerEmail: 'unknown@example.com' }));
 
-    const health = { phone: '', address: '', history: 'Sample history', allergies: 'Sample allergy',
-      shareWith: 'seller@example.com', consent: false };
+    const health = { phone: '', address: '', history: 'Sample history', allergies: 'Sample allergy' };
     flow.saveCustomerProfile('buyer@example.com', health);
-    assert.equal(flow.sharedHealth('buyer@example.com', 'seller@example.com'), null);
-    flow.saveCustomerProfile('buyer@example.com', { ...health, consent: true });
     assert.equal(flow.sharedHealth('buyer@example.com', 'seller@example.com').history, 'Sample history');
-    assert.equal(flow.sharedHealth('buyer@example.com', 'other@example.com'), null);
-    flow.saveCustomerProfile('buyer@example.com', health);
+    assert.equal(flow.sharedHealth('buyer@example.com', 'other@example.com').allergies, 'Sample allergy');
+    assert.equal(flow.sharedHealth('buyer@example.com', ''), null);
+    assert.equal(flow.sharedHealth('unknown@example.com', 'seller@example.com'), null);
+    // Previously saved profiles remain visible without an email recipient or consent gate.
+    localStorage.setItem('sp_demo_customer_profile:legacy@example.com', JSON.stringify({ ...health, shareWith: 'first@example.com' }));
+    assert.equal(flow.sharedHealth('legacy@example.com', 'other@example.com').history, 'Sample history');
+    flow.saveCustomerProfile('buyer@example.com', { ...health, history: '', allergies: '' });
     assert.equal(flow.sharedHealth('buyer@example.com', 'seller@example.com'), null);
-    assert.equal(flow.customerProfile('buyer@example.com').history, 'Sample history');
   } finally {
     if (previous === undefined) delete global.localStorage;
     else global.localStorage = previous;

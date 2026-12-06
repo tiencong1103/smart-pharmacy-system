@@ -1,6 +1,6 @@
 import { escapeHtml as esc, money } from './api-ui.js';
 import { invoiceMarkup } from './invoice-markup.js';
-import { advanceDemoOrder, invoiceData, listDemoOrders, watchDemoOrders } from './messaging-demo/workflow.js?v=owner-tools-1';
+import { advanceDemoOrder, invoiceData, listDemoOrders, watchDemoOrders } from './messaging-demo/workflow.js?v=health-all-1';
 
 // The static demo shares orders between customer and pharmacy tabs in this browser.
 export function installCustomerOrders(getEmail) {

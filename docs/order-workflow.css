@@ -57,6 +57,4 @@
 
 .pm-chat-header .pm-customer-info { margin-left: auto; font-size: 22px; }
 .profile-dialog { max-height: calc(100dvh - 32px); overflow-y: auto; }
-.profile-dialog .health-consent { display: flex; gap: 8px; align-items: flex-start; }
-.profile-dialog .health-consent input { width: auto; margin-top: 5px; }
 .profile-dialog textarea { width: 100%; box-sizing: border-box; font: inherit; color: inherit; padding: 10px; border: 1px solid #cfdadd; border-radius: 9px; }

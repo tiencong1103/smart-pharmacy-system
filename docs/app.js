@@ -1,5 +1,5 @@
-import { customerProfile, saveCustomerProfile } from "./messaging-demo/workflow.js?v=owner-tools-1";
-import { installCustomerOrders } from "./customer-orders.js?v=owner-tools-1";
+import { customerProfile, saveCustomerProfile } from "./messaging-demo/workflow.js?v=health-all-1";
+import { installCustomerOrders } from "./customer-orders.js?v=health-all-1";
 import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.js";
 
 (() => {
@@ -250,15 +250,15 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
     if (!email) return;
     try {
       const health = customerProfile(email);
-      for (const [label, value] of [['Số điện thoại', health.phone], ['Địa chỉ', health.address], ['Tiền sử bệnh', health.history], ['Dị ứng', health.allergies], ['Chia sẻ với nhà thuốc', health.shareWith || 'Chưa chia sẻ']]) {
+      for (const [label, value] of [['Số điện thoại', health.phone], ['Địa chỉ', health.address], ['Tiền sử bệnh', health.history], ['Dị ứng', health.allergies]]) {
         const line = document.createElement('p'), title = document.createElement('strong');
         title.textContent = label + ': '; line.append(title, document.createTextNode(value || 'Chưa nhập')); target.append(line);
       }
     } catch { target.textContent = 'Chưa đọc được thông tin hồ sơ.'; }
   }
-  $('[data-signin]').addEventListener('click',()=>{const profile=jsonRead(STORE.profile,null),form=$('[data-profile-form]');form.elements.name.value=profile?.name||'';form.elements.email.value=profile?.email||'';const saved=customerProfile(profile?.email);for(const key of ['phone','address','history','allergies','shareWith'])form.elements[key].value=saved[key]||'';form.elements.consent.checked=Boolean(saved.shareWith);const status=form.querySelector('[data-health-status]');if(status)status.textContent='';$('[data-profile-dialog]').showModal();});
+  $('[data-signin]').addEventListener('click',()=>{const profile=jsonRead(STORE.profile,null),form=$('[data-profile-form]');form.elements.name.value=profile?.name||'';form.elements.email.value=profile?.email||'';const saved=customerProfile(profile?.email);for(const key of ['phone','address','history','allergies'])form.elements[key].value=saved[key]||'';const status=form.querySelector('[data-health-status]');if(status)status.textContent='';$('[data-profile-dialog]').showModal();});
   $('[data-profile-cancel]').addEventListener('click',()=>$('[data-profile-dialog]').close());
-  $('[data-profile-form]').addEventListener('submit',e=>{e.preventDefault();const form=e.currentTarget;if(!form.reportValidity())return;try{if(form.elements.consent.checked&&!form.elements.email.value.trim())throw new Error('Hãy nhập email khách hàng trước khi chia sẻ.');saveCustomerProfile(form.elements.email.value,Object.fromEntries(new FormData(form)));localStorage.setItem(STORE.profile,JSON.stringify({name:form.elements.name.value.trim(),email:form.elements.email.value.trim()}));$('[data-profile-dialog]').close();renderProfile();refreshCustomerOrders(true);setStatus('[data-profile-status]','Đã lưu hồ sơ demo trên thiết bị này.','success');}catch(error){let status=$('[data-profile-form] [data-health-status]');if(!status){status=document.createElement('p');status.dataset.healthStatus='';status.setAttribute('role','status');$('[data-profile-form]').append(status);}status.textContent=error.message||'Không thể lưu hồ sơ.';}});
+  $('[data-profile-form]').addEventListener('submit',e=>{e.preventDefault();const form=e.currentTarget;if(!form.reportValidity())return;try{saveCustomerProfile(form.elements.email.value,Object.fromEntries(new FormData(form)));localStorage.setItem(STORE.profile,JSON.stringify({name:form.elements.name.value.trim(),email:form.elements.email.value.trim()}));$('[data-profile-dialog]').close();renderProfile();refreshCustomerOrders(true);setStatus('[data-profile-status]','Đã lưu hồ sơ demo trên thiết bị này.','success');}catch(error){let status=$('[data-profile-form] [data-health-status]');if(!status){status=document.createElement('p');status.dataset.healthStatus='';status.setAttribute('role','status');$('[data-profile-form]').append(status);}status.textContent=error.message||'Không thể lưu hồ sơ.';}});
 
   window.addEventListener('storage',e=>{if(e.key===STORE.profile||e.key?.startsWith('sp_demo_customer_profile:'))renderProfile();if(e.key===STORE.chats){state.conversations=jsonRead(STORE.chats,[]);if(state.conversation)state.conversation=state.conversations.find(c=>c.id===state.conversation.id)||state.conversation;renderConversations();renderMessages();}});
   parseRoute();
