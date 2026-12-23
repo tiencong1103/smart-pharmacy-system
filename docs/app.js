@@ -342,6 +342,92 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
   state.conversations=apiEnabled ? [] : jsonRead(STORE.chats,[]);if(!Array.isArray(state.conversations))state.conversations=[];
   const chatError = error => setStatus('[data-chat-status]', error.message, 'error');
   let chatRevision = 0;
+  if (apiEnabled) {
+    const picker = document.createElement('dialog');
+    picker.className = 'store-picker';
+    picker.setAttribute('aria-labelledby', 'picker-title');
+    picker.innerHTML = `
+      <header><h2 id="picker-title">Nhắn tin với nhà thuốc</h2>
+        <button type="button" class="button button-quiet">Đóng</button></header>
+      <form><input type="search" maxlength="120" aria-label="Tên hoặc địa chỉ nhà thuốc"
+        placeholder="Nhập tên hoặc địa chỉ nhà thuốc" autofocus>
+        <button class="button button-primary">Tìm</button></form>
+      <p role="status"></p><div class="picker-results"></div>`;
+    document.body.append(picker);
+    const input = $('input', picker), results = $('.picker-results', picker);
+    const status = $('[role=status]', picker);
+    let revision = 0, timer;
+    $('header button', picker).onclick = () => picker.close();
+    picker.onclose = () => { revision++; clearTimeout(timer); results.replaceChildren(); };
+    async function findStores() {
+      clearTimeout(timer);
+      const request = ++revision;
+      const query = input.value.trim();
+      results.replaceChildren();
+      status.textContent = 'Đang tìm nhà thuốc…';
+      try {
+        const { data } = await apiRequest('/api/messaging/pharmacies?q=' + encodeURIComponent(query));
+        if (revision !== request) return;
+        status.textContent = !data.length ? 'Không thấy nhà thuốc được duyệt. Thử nhập một phần tên hoặc địa chỉ.'
+          : data.length === 25 ? 'Đang hiện 25 nhà thuốc. Nhập thêm địa chỉ để thu hẹp kết quả.'
+          : 'Chọn đúng địa chỉ để bắt đầu trò chuyện.';
+        const exact = p => [p.name,p.address].some(v => v?.toLowerCase() === query.toLowerCase());
+        for (const store of data.sort((a,b) => Number(exact(b))-Number(exact(a)))) {
+          const row = document.createElement('button');
+          row.innerHTML = '<strong></strong><small></small><span>Nhắn tin →</span>';
+          $('strong', row).textContent = store.name;
+          $('small', row).textContent = store.address;
+          row.onclick = async () => {
+            const token = ++revision;
+            results.inert = true;
+            status.textContent = 'Đang mở cuộc trò chuyện…';
+            try {
+              const { data } = await apiRequest('/api/messaging/threads', { method:'POST', body:{pharmacyId:store.id} });
+              if (revision !== token) return;
+              $('.conversation-search input').value = '';
+              if (state.conversation?.id !== data.id) {
+                $('#message-input').value = '';
+                clearAttachment();
+              }
+              selectConversation({id:data.id, pharmacyId:'db/'+store.id, pharmacyName:store.name, address:store.address, messages:[]});
+              picker.close();
+              if (state.route === 'messages') refreshChat().catch(chatError);
+              else routeLink('messages');
+            } catch (error) { if (revision === token) status.textContent = error.message; }
+            finally { results.inert = false; }
+          };
+          results.append(row);
+        }
+      } catch (error) { if (revision === request) status.textContent = error.message; }
+    }
+    input.oninput = () => {
+      revision++;
+      clearTimeout(timer);
+      results.replaceChildren();
+      timer = setTimeout(findStores, 350);
+    };
+    $('form', picker).onsubmit = event => { event.preventDefault(); findStores(); };
+    for (const [selector, label] of [['.conversation-head','+ Tìm nhà thuốc để nhắn tin'],['#view-search .page-heading','Nhắn tin theo tên hoặc địa chỉ']]) {
+      const launch = document.createElement('button');
+      launch.type = 'button';
+      launch.className = 'button button-primary open-picker';
+      launch.textContent = label;
+      launch.onclick = () => {
+        if (!customer()) {
+          $('[data-profile-dialog]').addEventListener('close', () => {
+            if (customer()) launch.click();
+          }, {once:true});
+          $('[data-signin]').click();
+          return;
+        }
+        input.value = selector === '.conversation-head' ? '' : $('#search-location').value.slice(0,120);
+        picker.showModal();
+        input.select();
+        findStores();
+      };
+      $(selector).after(launch);
+    }
+  }
   async function refreshChat(openId) {
     if (!customer()) return;
     const revision = ++chatRevision;
