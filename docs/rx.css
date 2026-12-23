@@ -36,3 +36,12 @@
  .rx-editor footer{background:white}
  .rx-editor footer button{padding:10px;font-size:13px}
 }
+.rx-sample{margin-top:16px;text-align:left;font-size:13px;line-height:1.55}
+.rx-sample summary{cursor:pointer;color:#096874;font-weight:700}
+.rx-sample label{display:block;margin:8px 0}
+.rx-sample input{accent-color:#0d7480;vertical-align:middle}
+.rx-sample input[type=range]{width:100%}
+.rx-sample canvas{width:100%;display:block;border:1px solid #d2e4e4}
+.rx-sample pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+.rx-editor .rx-file .rx-sample p{display:block;margin:8px 0}
+.rx-body>section{min-width:0}

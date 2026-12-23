@@ -22,6 +22,7 @@ function createApp({ redisClient = null } = {}) {
     },
     mountApplicationRoutes(app) {
       app.use('/api/messaging', require('./messaging'));
+      app.use('/api/rx-ai', require('./rx-ai').router);
       app.use('/api', express.json({ limit: '1mb', strict: true }));
       app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
       app.get('/api/health', async (_req, res) => {

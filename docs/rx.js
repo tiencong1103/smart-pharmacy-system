@@ -1,3 +1,4 @@
+import { sampleReader } from "./rx-ai.js";
 // Keep the image and draft in this tab only. Sending remains a separate user action.
 export function installPrescription(conversation) {
   const dialog = document.createElement('dialog');
@@ -10,7 +11,7 @@ export function installPrescription(conversation) {
       <section class="rx-file">
         <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 4h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h3z"/><circle cx="12" cy="13" r="4"/></svg>
         <h3>Đọc ảnh đơn thuốc</h3>
-        <p>Chụp rõ phần tên thuốc và hàm lượng. Ảnh chỉ được xử lý trên thiết bị này.</p>
+        <p>Chụp rõ phần tên thuốc và hàm lượng. Mặc định, ảnh được đọc trên thiết bị.</p>
         <img alt="Ảnh đơn thuốc để đối chiếu" hidden>
         <input type="file" accept="image/*" capture="environment" hidden>
         <input type="file" accept="image/*" hidden>
@@ -30,9 +31,10 @@ export function installPrescription(conversation) {
     </div>
     <footer><button data-clear>Xóa đơn</button><button data-apply class="button button-primary">Lưu danh sách</button></footer>`;
   document.body.append(dialog);
+  const sample = sampleReader(dialog);
   const get = q => dialog.querySelector(q);
-  const text = get('textarea'), checked = get('[type=checkbox]'), apply = get('[data-apply]');
-  const photo = get('img'), progress = get('progress'), status = get('[role=status]');
+  const text = get('textarea'), checked = get('.rx-check [type=checkbox]'), apply = get('[data-apply]');
+  const photo = get('img'), progress = get('progress'), status = get('.rx-file > [role=status]');
   const stop = get('[data-stop]'), note = get('[data-note]');
   const message = document.querySelector('#message-input');
   const triggers = [];
@@ -72,6 +74,7 @@ export function installPrescription(conversation) {
     update();
   }
   function clearPhoto() {
+    sample.clear();
     if (photo.src) URL.revokeObjectURL(photo.src);
     photo.removeAttribute('src');
     photo.hidden = true;
@@ -85,7 +88,7 @@ export function installPrescription(conversation) {
   }
   get('[data-clear]').onclick = reset;
   get('[data-close]').onclick = () => dialog.close();
-  stop.onclick = () => { cancel(); status.textContent = 'Đã dừng đọc. Bạn có thể nhập tay.'; };
+  stop.onclick = () => { cancel(); if (dialog.open) sample.offer(photo); status.textContent = 'Đã dừng đọc. Bạn có thể nhập tay.'; };
   dialog.onclose = () => { if (operation) stop.click(); };
   text.oninput = () => { checked.checked = false; update(); };
   checked.onchange = update;
@@ -129,7 +132,7 @@ export function installPrescription(conversation) {
     } catch {
       if (operation === job) status.textContent = 'Chưa đọc được ảnh. Kiểm tra mạng, thử ảnh khác hoặc nhập tay.';
     } finally {
-      if (operation === job) { operation = null; update(); }
+      if (operation === job) { operation = null; update(); sample.offer(photo); }
     }
   };
   apply.onclick = () => {
