@@ -183,11 +183,23 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
     } catch { signal.throwIfAborted(); }
     throw new Error('Chưa xác định được địa chỉ. Hãy chọn điểm trên bản đồ, dùng vị trí hiện tại hoặc nhập vĩ độ, kinh độ.');
   }
+  function approvedDemoStores() {
+    const rows = jsonRead('sp_pharmacy_submissions_v1', []);
+    return Array.isArray(rows) ? rows.filter(p => p?.status === 'approved' && p.id && p.lat && p.lng)
+      .map(p => ({id:'demo/'+p.id, name:p.name, address:p.address, phone:p.phone, hours:p.hours,
+        point:{latitude:Number(p.lat),longitude:Number(p.lng)},source:'PharmaLink demo'})) : [];
+  }
   async function nearby(point, radius, signal) {
     const query = new URLSearchParams({ lat: point.latitude, lng: point.longitude, radius_km: radius / 1000 });
     // Show local results while the other source is still pending on a slow connection.
     const catalog = findNearbyPharmacies(point, radius, signal);
-    const registered = apiEnabled ? allPages('/api/pharmacies/nearby?' + query, { signal, auth: false }) : Promise.resolve([]);
+    const registered = apiEnabled ? allPages('/api/pharmacies/nearby?' + query, { signal, auth: false })
+      .catch(error => {
+        signal.throwIfAborted();
+        if (error.status && error.status < 500) throw error;
+        // The public list contains only approved active stores. Apply the same GPS radius below.
+        return allPages('/api/pharmacies', {signal, auth:false});
+      }) : Promise.resolve(approvedDemoStores());
     let partial;
     const showFirst = data => {
       if (!data.items.length || partial || signal.aborted) return;
@@ -202,9 +214,9 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
     clearTimeout(partial);
     signal.throwIfAborted();
     if (!osm.value && !db.value?.length) throw osm.reason;
-    return merge(osm.value || { elements: [] }, db.value || []);
+    return { ...merge(osm.value || { elements: [] }, db.value || []), storeError: db.status === "rejected" };
     function merge(data, rows) {
-      const stores = rows.map(row => ({
+      const stores = !apiEnabled ? rows : rows.map(row => ({
         id: 'db/' + row.id, storeId: row.id, name: row.name, address: row.address,
         phone: row.phone, hours: row.opening_time ? row.opening_time + ' – ' + row.closing_time : '',
         point: { latitude: Number(row.lat), longitude: Number(row.lng) }, source: 'PharmaLink'
@@ -222,7 +234,7 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
       const card = document.createElement('article'); card.className = 'pharmacy-card'; card.dataset.pharmacyId = p.id;
       const h = document.createElement('h3'), name = document.createElement('button'); name.type='button'; name.className='pharmacy-name'; name.textContent=p.name; name.addEventListener('click',()=>renderDetail(p)); h.append(name); card.append(h);
       const address=document.createElement('p'); address.textContent=p.address; card.append(address);
-      const distance=document.createElement('p'); distance.className='pharmacy-distance'; distance.textContent=`Cách điểm tìm kiếm ${distanceLabel(p.distance)}`; card.append(distance);
+      const distance=document.createElement('p'); distance.className='pharmacy-distance'; distance.textContent=`${p.storeId ? 'PharmaLink · ' : p.source === 'PharmaLink demo' ? 'Thử nghiệm · ' : ''}Cách điểm tìm kiếm ${distanceLabel(p.distance)}`; card.append(distance);
       if(p.phone){const phone=document.createElement('p');phone.className='pharmacy-phone';phone.textContent=`Điện thoại: ${p.phone}`;card.append(phone);}
       if(p.hours){const hours=document.createElement('p');hours.className='pharmacy-status';hours.textContent=`Giờ hoạt động: ${p.hours}`;card.append(hours);}
       const actions=document.createElement('div');actions.className='pharmacy-card-actions';
@@ -233,7 +245,7 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
       const marker=L.marker([p.point.latitude,p.point.longitude],{title:p.name,alt:p.name}).addTo(state.map).bindPopup(`<strong>${escapeHtml(p.name)}</strong><br>${escapeHtml(p.address)}`);
       marker.on('click',()=>{selectCard(p.id);if(state.routeLine)getDirections(p);}); state.markers.set(p.id,marker);
     });
-    $('[data-result-count]').textContent=`${items.length} nhà thuốc · OpenStreetMap`;
+    $('[data-result-count]').textContent=`${items.length} nhà thuốc${apiEnabled ? ' · '+items.filter(p=>p.storeId).length+' PharmaLink' : ' · '+items.filter(p=>p.source==='PharmaLink demo').length+' thử nghiệm'}`;
     if(state.map && items.length){const bounds=L.latLngBounds([[point.latitude,point.longitude],...items.map(p=>[p.point.latitude,p.point.longitude])]);state.map.fitBounds(bounds.pad(.18),{maxZoom:15});}
   }
   function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -249,10 +261,11 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
       setCenter(point); const data = await nearby(point, state.radius, signal); if(signal.aborted)return;
       const items = data.items;
       drawResults(items, point); const where=point.label ? ` gần ${point.label.split(',').slice(0,2).join(',')}` : '';
-      setStatus('[data-search-status]',items.length ? `Tìm thấy ${items.length} nhà thuốc${where}. ${data.catalogUpdatedAt ? 'Danh mục OSM ngày ' + new Date(data.catalogUpdatedAt).toLocaleDateString('vi-VN') : ''}` : `Không có kết quả OSM trong bán kính ${distanceLabel(state.radius)}${where}.`,items.length?'success':'');
+      setStatus('[data-search-status]',items.length ? `Tìm thấy ${items.length} nhà thuốc${where}. ${data.catalogUpdatedAt ? 'Danh mục OSM ngày ' + new Date(data.catalogUpdatedAt).toLocaleDateString('vi-VN') : ''}` : `Không có nhà thuốc trong bán kính ${distanceLabel(state.radius)}${where}.`,items.length?'success':'');
+      if (data.storeError) setStatus('[data-search-status]', 'Chưa tải được nhà thuốc PharmaLink. Kiểm tra kết nối và tìm lại.', 'warning');
       if (state.tileError) $('[data-map-help]').textContent='Nền bản đồ chưa tải được. Bạn vẫn có thể dùng danh sách nhà thuốc.';
-      else $('[data-map-help]').textContent='Chọn marker hoặc thẻ kết quả để xem chi tiết. Bản đồ và kết quả lấy từ OpenStreetMap.';
-      setStatus('[data-map-status]',`${items.length} marker từ OpenStreetMap.`);
+      else $('[data-map-help]').textContent='Chọn marker hoặc thẻ kết quả để xem chi tiết.';
+      setStatus('[data-map-status]',`${items.length} điểm trên bản đồ.`);
     } catch(err) { if(signal.aborted)return; clearMarkers(); state.pharmacies=[]; $('[data-results]').replaceChildren(); const box=document.createElement('div');box.className='empty-state';const h=document.createElement('h3');h.textContent='Không thể tải kết quả thật';const p=document.createElement('p');p.textContent=`${err.message} Kiểm tra kết nối hoặc thử lại sau.`;box.append(h,p);$('[data-results]').append(box);$('[data-result-count]').textContent='Dịch vụ chưa phản hồi';setStatus('[data-search-status]',`Không tải được dữ liệu dịch vụ bản đồ: ${err.message}`,'error');$('[data-map-help]').textContent='Không có dữ liệu được xác nhận; hãy thử lại sau.';
     } finally { if(button && searchController.signal === signal)button.disabled=false; }
   }
@@ -342,92 +355,6 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
   state.conversations=apiEnabled ? [] : jsonRead(STORE.chats,[]);if(!Array.isArray(state.conversations))state.conversations=[];
   const chatError = error => setStatus('[data-chat-status]', error.message, 'error');
   let chatRevision = 0;
-  if (apiEnabled) {
-    const picker = document.createElement('dialog');
-    picker.className = 'store-picker';
-    picker.setAttribute('aria-labelledby', 'picker-title');
-    picker.innerHTML = `
-      <header><h2 id="picker-title">Nhắn tin với nhà thuốc</h2>
-        <button type="button" class="button button-quiet">Đóng</button></header>
-      <form><input type="search" maxlength="120" aria-label="Tên hoặc địa chỉ nhà thuốc"
-        placeholder="Nhập tên hoặc địa chỉ nhà thuốc" autofocus>
-        <button class="button button-primary">Tìm</button></form>
-      <p role="status"></p><div class="picker-results"></div>`;
-    document.body.append(picker);
-    const input = $('input', picker), results = $('.picker-results', picker);
-    const status = $('[role=status]', picker);
-    let revision = 0, timer;
-    $('header button', picker).onclick = () => picker.close();
-    picker.onclose = () => { revision++; clearTimeout(timer); results.replaceChildren(); };
-    async function findStores() {
-      clearTimeout(timer);
-      const request = ++revision;
-      const query = input.value.trim();
-      results.replaceChildren();
-      status.textContent = 'Đang tìm nhà thuốc…';
-      try {
-        const { data } = await apiRequest('/api/messaging/pharmacies?q=' + encodeURIComponent(query));
-        if (revision !== request) return;
-        status.textContent = !data.length ? 'Không thấy nhà thuốc được duyệt. Thử nhập một phần tên hoặc địa chỉ.'
-          : data.length === 25 ? 'Đang hiện 25 nhà thuốc. Nhập thêm địa chỉ để thu hẹp kết quả.'
-          : 'Chọn đúng địa chỉ để bắt đầu trò chuyện.';
-        const exact = p => [p.name,p.address].some(v => v?.toLowerCase() === query.toLowerCase());
-        for (const store of data.sort((a,b) => Number(exact(b))-Number(exact(a)))) {
-          const row = document.createElement('button');
-          row.innerHTML = '<strong></strong><small></small><span>Nhắn tin →</span>';
-          $('strong', row).textContent = store.name;
-          $('small', row).textContent = store.address;
-          row.onclick = async () => {
-            const token = ++revision;
-            results.inert = true;
-            status.textContent = 'Đang mở cuộc trò chuyện…';
-            try {
-              const { data } = await apiRequest('/api/messaging/threads', { method:'POST', body:{pharmacyId:store.id} });
-              if (revision !== token) return;
-              $('.conversation-search input').value = '';
-              if (state.conversation?.id !== data.id) {
-                $('#message-input').value = '';
-                clearAttachment();
-              }
-              selectConversation({id:data.id, pharmacyId:'db/'+store.id, pharmacyName:store.name, address:store.address, messages:[]});
-              picker.close();
-              if (state.route === 'messages') refreshChat().catch(chatError);
-              else routeLink('messages');
-            } catch (error) { if (revision === token) status.textContent = error.message; }
-            finally { results.inert = false; }
-          };
-          results.append(row);
-        }
-      } catch (error) { if (revision === request) status.textContent = error.message; }
-    }
-    input.oninput = () => {
-      revision++;
-      clearTimeout(timer);
-      results.replaceChildren();
-      timer = setTimeout(findStores, 350);
-    };
-    $('form', picker).onsubmit = event => { event.preventDefault(); findStores(); };
-    for (const [selector, label] of [['.conversation-head','+ Tìm nhà thuốc để nhắn tin'],['#view-search .page-heading','Nhắn tin theo tên hoặc địa chỉ']]) {
-      const launch = document.createElement('button');
-      launch.type = 'button';
-      launch.className = 'button button-primary open-picker';
-      launch.textContent = label;
-      launch.onclick = () => {
-        if (!customer()) {
-          $('[data-profile-dialog]').addEventListener('close', () => {
-            if (customer()) launch.click();
-          }, {once:true});
-          $('[data-signin]').click();
-          return;
-        }
-        input.value = selector === '.conversation-head' ? '' : $('#search-location').value.slice(0,120);
-        picker.showModal();
-        input.select();
-        findStores();
-      };
-      $(selector).after(launch);
-    }
-  }
   async function refreshChat(openId) {
     if (!customer()) return;
     const revision = ++chatRevision;
@@ -530,20 +457,4 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
   window.addEventListener('storage',e=>{if(e.key===STORE.profile||e.key?.startsWith('sp_demo_customer_profile:'))renderProfile();if(e.key===STORE.chats){state.conversations=jsonRead(STORE.chats,[]);if(state.conversation)state.conversation=state.conversations.find(c=>c.id===state.conversation.id)||state.conversation;renderConversations();renderMessages();}});
   }
   parseRoute();
-  const shortcut = $('[data-find-store]');
-  if (apiEnabled) {
-    shortcut.onclick = event => {
-      event.preventDefault();
-      $('.conversation-panel .open-picker').click();
-    };
-    if (new URLSearchParams(location.search).get('find') === '1') {
-      $('.conversation-panel .open-picker').click();
-    }
-  } else if (location.hostname === 'tiencong1103.github.io') {
-    for (const selector of ['.conversation-head', '#view-search .page-heading']) {
-      const link = shortcut.cloneNode(true);
-      link.classList.add('open-picker');
-      $(selector).after(link);
-    }
-  } else shortcut.hidden = true;
 })();

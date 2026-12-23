@@ -1,6 +1,6 @@
 import { apiRequest, getSession, signIn, signOut, allPages } from '../api-client.js';
 import { escapeHtml as esc, submitForm } from '../api-ui.js';
-import { openPharmacyDetails } from './pharmacy-details.js';
+import { openPharmacyDetails } from './pharmacy-details.js?v=pin10';
 
 const loginScreen = document.querySelector('#loginScreen');
 const login = loginScreen.querySelector('#loginForm');
@@ -202,13 +202,43 @@ const autoRefresh=()=>{
 };
 setInterval(autoRefresh,20000);
 window.addEventListener('focus',autoRefresh);
+const savingStores = new Set();
+async function verifyStore(id, verification) {
+  if (savingStores.has(id)) throw new Error('Hồ sơ đang được xử lý.');
+  savingStores.add(id);
+  const path = '/api/admin/pharmacies/' + id;
+  try {
+    update('#status','Đang cập nhật nhà thuốc #' + id + '…');
+    let result;
+    try {
+      result = await apiRequest(path+'/verification',{method:'PATCH',body:{status:verification}});
+    } catch (error) {
+      if (error.status && error.status < 500) throw error;
+      // A response may be lost after the transaction commits. Read before retrying.
+      result = await apiRequest(path).catch(() => null);
+      if (result?.data?.verification_status !== verification) throw error;
+    }
+    if (result?.data?.verification_status !== verification || String(result.data.id) !== id)
+      throw new Error('Máy chủ chưa xác nhận thay đổi. Bấm Tải lại để kiểm tra.');
+    await running.get('pharmacies')?.catch(()=>{});
+    const store = pharmacies.find(p => String(p.id) === id);
+    if (store) Object.assign(store,result.data);
+    renderStores();
+    const action = labels[verification]+' nhà thuốc '+result.data.name+' (#'+id+')';
+    update('#status',action);
+    record(action);
+  } catch (error) {
+    update('#status','Nhà thuốc #'+id+' — '+error.message);
+    throw error;
+  } finally { savingStores.delete(id); }
+}
 app.addEventListener('click',async event=>{
   const nav=event.target.closest('[data-view],[data-go]');
   if (nav) return navigate(nav.dataset.view || nav.dataset.go);
   const detailsButton = event.target.closest('[data-store-details]');
   if (detailsButton) {
     const pharmacy = pharmacies.find(store => String(store.id) === detailsButton.dataset.storeDetails);
-    if (pharmacy) openPharmacyDetails(pharmacy, { loadDetails: async () => {
+    if (pharmacy) openPharmacyDetails(pharmacy, { approve: () => verifyStore(String(pharmacy.id),'approved'), loadDetails: async () => {
       const result = await apiRequest(`/api/admin/pharmacies/${pharmacy.id}`);
       return result.data;
     } });
@@ -223,8 +253,16 @@ app.addEventListener('click',async event=>{
     update('#status','Đang lưu…');
     let action;
     if (store) {
-      await apiRequest('/api/admin/pharmacies/'+store+'/verification',{method:'PATCH',body:{status:verification}});
-      action=labels[verification]+' nhà thuốc #'+store;
+      button.textContent='Đang lưu…';
+      try { await verifyStore(store,verification); }
+      catch (error) {
+        button.textContent=verification==='approved'?'Duyệt':'Từ chối';
+        const cell=button.closest('td');
+        let notice=cell.querySelector('[role=alert]');
+        if (!notice) { notice=document.createElement('p'); notice.role='alert'; cell.append(notice); }
+        notice.textContent=error.message;
+      }
+      return;
     } else if (account) {
       const enable=button.dataset.active==='true';
       await apiRequest('/api/v1/admin/users/'+account+'/active',{method:'PATCH',headers:{'Idempotency-Key':crypto.randomUUID()},body:{isActive:enable}});

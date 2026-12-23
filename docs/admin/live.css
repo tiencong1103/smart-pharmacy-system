@@ -17,3 +17,6 @@
 #loginScreen .login-brand { margin-bottom: 28px; }
 #loginScreen .back-link { display: inline-block; margin-top: 22px; }
 #loginScreen .login-card .button.primary { min-height: 48px; }
+.pharmacy-detail-footer {gap:10px;flex-wrap:wrap}
+.pharmacy-detail-footer button[data-approve]{background:#0d7480;color:white;border-color:#0d7480}
+td [role=alert]{color:#ad2732;white-space:normal;max-width:260px}
