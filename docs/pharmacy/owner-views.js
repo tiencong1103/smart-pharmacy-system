@@ -10,7 +10,7 @@ export function installOwnerViews() {
   let loaded = false, store, map, pin, timer, generation = 0;
   $('#appShell').classList.add('online-owner');
   $('.demo-badge').lastChild.textContent = 'Trực tuyến';
-  $('.local-note strong').textContent = 'Smart Pharmacy';
+  $('.local-note strong').textContent = 'PharmaLink';
   $('.local-note small').textContent = 'Quản lý nhà thuốc';
   $('.topbar').insertAdjacentHTML('afterend', '<p id="ownerStatus" role="status"></p>');
   $('#view-messages').innerHTML = '<div id="inbox" class="content-card"></div>';

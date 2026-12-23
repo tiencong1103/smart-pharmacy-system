@@ -43,7 +43,7 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
     state.route = known.includes(route) ? route : 'home';
     $$('[data-view]').forEach(v => { v.hidden = v.dataset.view !== state.route; });
     $$('[data-route]').forEach(a => a.dataset.route === state.route ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-    document.title = ({home:'Smart Pharmacy — Tìm nhà thuốc phù hợp',search:'Tìm nhà thuốc — Smart Pharmacy',detail:'Thông tin nhà thuốc — Smart Pharmacy',messages:'Tin nhắn — Smart Pharmacy',profile:'Hồ sơ — Smart Pharmacy'})[state.route];
+    document.title = ({home:'PharmaLink — Tìm nhà thuốc phù hợp',search:'Tìm nhà thuốc — PharmaLink',detail:'Thông tin nhà thuốc — PharmaLink',messages:'Tin nhắn — PharmaLink',profile:'Hồ sơ — PharmaLink'})[state.route];
     $('.primary-nav').classList.remove('is-open'); $('.menu-toggle').setAttribute('aria-expanded', 'false');
     if (state.route === 'search') { initMap(); requestAnimationFrame(() => state.map?.invalidateSize()); }
     if (state.route === 'messages') { renderConversations(); if (apiEnabled) refreshChat().catch(chatError); }
@@ -207,7 +207,7 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
       const stores = rows.map(row => ({
         id: 'db/' + row.id, storeId: row.id, name: row.name, address: row.address,
         phone: row.phone, hours: row.opening_time ? row.opening_time + ' – ' + row.closing_time : '',
-        point: { latitude: Number(row.lat), longitude: Number(row.lng) }, source: 'Smart Pharmacy'
+        point: { latitude: Number(row.lat), longitude: Number(row.lng) }, source: 'PharmaLink'
       }));
       return { ...data, items: stores.concat(data.elements.map(pharmacyFromOsm).filter(Boolean))
         .map(p => ({ ...p, distance: haversine(point, p.point) }))
