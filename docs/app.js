@@ -530,4 +530,20 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
   window.addEventListener('storage',e=>{if(e.key===STORE.profile||e.key?.startsWith('sp_demo_customer_profile:'))renderProfile();if(e.key===STORE.chats){state.conversations=jsonRead(STORE.chats,[]);if(state.conversation)state.conversation=state.conversations.find(c=>c.id===state.conversation.id)||state.conversation;renderConversations();renderMessages();}});
   }
   parseRoute();
+  const shortcut = $('[data-find-store]');
+  if (apiEnabled) {
+    shortcut.onclick = event => {
+      event.preventDefault();
+      $('.conversation-panel .open-picker').click();
+    };
+    if (new URLSearchParams(location.search).get('find') === '1') {
+      $('.conversation-panel .open-picker').click();
+    }
+  } else if (location.hostname === 'tiencong1103.github.io') {
+    for (const selector of ['.conversation-head', '#view-search .page-heading']) {
+      const link = shortcut.cloneNode(true);
+      link.classList.add('open-picker');
+      $(selector).after(link);
+    }
+  } else shortcut.hidden = true;
 })();
