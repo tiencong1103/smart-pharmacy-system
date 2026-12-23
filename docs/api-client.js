@@ -18,7 +18,7 @@ export function saveSession(data) {
 async function send(path, { method = 'GET', body, token, signal, headers = {} } = {}) {
   const response = await fetch(`${base}${path}`, {
     method, cache: 'no-store', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000),
-    headers: { ...(body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
+    headers: { ...(base.endsWith('.ngrok-free.dev') ? { 'ngrok-skip-browser-warning': '1' } : {}), ...(body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
     ...(body !== undefined ? { body: body instanceof FormData ? body : JSON.stringify(body) } : {}),
   });

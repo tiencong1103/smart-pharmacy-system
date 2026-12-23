@@ -28,7 +28,7 @@ const createApp = ({ redisClient = null, mountApplicationRoutes = null, helmetOp
     // Current API returns Bearer tokens in JSON; cookies/credentials are not used.
     credentials: false,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key']
+    allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'ngrok-skip-browser-warning']
   };
   app.use(cors((req, callback) => {
     const origin = req.get('Origin');

@@ -41,3 +41,22 @@ test('Pages configuration requires ready API and working login preflight', async
   ready = true;
   assert.ok((await pagesConfig(origin)).includes(JSON.stringify(origin)));
 });
+
+test('PharmaLink uses Aiven TLS, loopback and permits ngrok preflight from Pages', async () => {
+  const { configuration } = require('../scripts/pharmalink.cjs');
+  const input = {
+    mysql: 'mysql://user:test%2B123@db.aivencloud.com:15135/defaultdb?ssl-mode=REQUIRED',
+    redis: 'valkeys://default:test@cache.aivencloud.com:12345'
+  };
+  const env = configuration(input, 'test-ca');
+  assert.equal(env.HOST, '127.0.0.1');
+  assert.equal(env.DB_PASSWORD, 'test+123');
+  assert.equal(env.REDIS_URL,'rediss://default:test@cache.aivencloud.com:12345');
+  assert.throws(() => configuration({...input, redis:'redis://default:test@cache.aivencloud.com:12345'}));
+  process.env.MYSQL_CA_CERT='test-ca';
+  const res = await request(require('../src/app').createApp()).options('/api/health')
+    .set('Origin', site).set('Access-Control-Request-Method','GET')
+    .set('Access-Control-Request-Headers','ngrok-skip-browser-warning');
+  assert.equal(res.status, 204);
+  assert.match(res.headers['access-control-allow-headers'], /ngrok-skip-browser-warning/);
+});
