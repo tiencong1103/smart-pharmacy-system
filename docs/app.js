@@ -5,7 +5,7 @@ import { installProfile, customer } from './customer-profile.js';
 import { installEnterToSend } from "./chat-keyboard.js";
 import { installDemoFeedback } from "./messaging-demo/feedback.js";
 import { customerProfile, saveCustomerProfile } from "./messaging-demo/workflow.js?v=health-all-1";
-import { installCustomerOrders } from "./customer-orders.js?v=health-all-1";
+import { installCustomerOrders } from "./customer-orders.js?v=invoice7";
 import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.js";
 
 (() => {
