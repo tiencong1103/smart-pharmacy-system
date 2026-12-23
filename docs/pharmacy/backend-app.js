@@ -59,11 +59,12 @@ $('#registerTab').onclick = () => setMode(true);
 setMode(false);
 authForm.onsubmit = event => submitForm(event, async values => {
   if (registering && confirmPassword.value !== values.password) throw new Error('Mật khẩu nhập lại không khớp.');
+  authMessage.textContent = registering ? 'Đang đăng ký…' : 'Đang đăng nhập…';
   const data = await signIn(values.email, values.password, { register: registering, role: 'PHARMACY', name: values.name });
   if (data.user?.role !== 'PHARMACY') { await signOut(); throw new Error('Hãy dùng tài khoản chủ nhà thuốc.'); }
   authForm.reset();
   setMode(false);
-  await openWorkspace();
+  await openWorkspace(data.user);
 }, authMessage);
 const loadStore = installStoreOrders($('#storeOrders'), status);
 const historyView = installDemoOrderDialog({
@@ -99,8 +100,10 @@ $('#logout').onclick = async () => {
   gate.classList.remove('hidden');
   $('.api-page').classList.add('hidden');
 };
-async function openWorkspace() {
-  await apiRequest('/api/v1/me');
+async function openWorkspace(user) {
+  if (!user) user = (await apiRequest('/api/v1/me')).data.user;
+  if (user?.role !== 'PHARMACY') throw new Error('Hãy dùng tài khoản chủ nhà thuốc.');
+  status.textContent = 'Đang tải hồ sơ nhà thuốc…';
   gate.classList.add('hidden');
   $('.api-page').classList.remove('hidden');
   $('#workspace').classList.remove('hidden');

@@ -6,6 +6,9 @@ const loginScreen = document.querySelector('#loginScreen');
 const login = loginScreen.querySelector('#loginForm');
 loginScreen.querySelector('#adminEmail').name = 'email';
 loginScreen.querySelector('#adminPassword').name = 'password';
+const passwordOnly = window.SMART_PHARMACY_CONFIG?.passwordOnlyLogin === true;
+if (passwordOnly) loginScreen.querySelector('.demo-note')?.remove();
+else {
 login.querySelector('button').insertAdjacentHTML('beforebegin', `
   <label>Mã xác thực<input name="totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"
     placeholder="Mã 6 chữ số" autocomplete="one-time-code" aria-describedby="totpHint"></label>`);
@@ -18,6 +21,7 @@ loginScreen.querySelector('.demo-note').outerHTML = `
     <label>Mã xác thực<input name="code" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="one-time-code"></label>
     <button class="button primary full" type="submit">Xác nhận MFA</button>
   </form>`;
+}
 document.body.innerHTML = `<main class="api-page hidden">
 <header><div><a href="../index.html">← Trang khách hàng</a><h1>Quản trị hệ thống</h1></div><button id="logout" class="hidden">Đăng xuất</button></header>
 <p id="status" role="status"></p>
@@ -37,8 +41,10 @@ const message = loginScreen.querySelector("#loginError");
 const $ = selector => document.querySelector(selector), status = $('#status');
 let enrollmentToken, medicines = [], pharmacies = [];
 $('#loginForm').onsubmit = event => submitForm(event, async values => {
+  message.textContent = "Đang kiểm tra tài khoản…";
   const data = await signIn(values.email, values.password, { totp: values.totp });
   if (data.mfaEnrollmentRequired) {
+    if (passwordOnly) throw new Error('Hãy khởi động lại PharmaLink bằng bản mới.');
     enrollmentToken = data.enrollmentToken;
     const setup = await apiRequest('/api/v1/admin/mfa/setup', { method: 'POST', token: enrollmentToken, body: { currentPassword: values.password } });
     $('#mfaSecret').textContent = new URL(setup.data.uri).searchParams.get('secret');
@@ -47,18 +53,24 @@ $('#loginForm').onsubmit = event => submitForm(event, async values => {
     $('#loginForm').reset(); return;
   }
   if (data.user?.role !== 'ADMIN') { await signOut(); throw new Error('Hãy dùng tài khoản quản trị.'); }
-  event.target.reset(); await openWorkspace();
+  if (!data.accessToken) throw new Error('Chưa nhận được phiên đăng nhập. Hãy thử lại.');
+  await openWorkspace(data.user);
+  login.reset();
 }, message);
-$('#mfaForm').onsubmit = event => submitForm(event, async values => {
+if (!passwordOnly) $('#mfaForm').onsubmit = event => submitForm(event, async values => {
   await apiRequest('/api/v1/admin/mfa/confirm', { method: 'POST', token: enrollmentToken, body: { code: values.code } });
   enrollmentToken = null; $('#mfaSecret').textContent = ''; login.classList.remove('hidden'); $('#totpHint').classList.remove('hidden'); $('#mfaForm').classList.add('hidden'); event.target.reset();
   message.textContent = 'Đã bật MFA. Chờ mã mới xuất hiện trong ứng dụng rồi đăng nhập lại bằng email, mật khẩu và mã mới.';
 }, message);
-async function openWorkspace() {
-  const me = await apiRequest('/api/v1/me');
-  if (me.data.user.role !== 'ADMIN') throw new Error('Tài khoản không có quyền quản trị.');
+async function openWorkspace(user) {
+  if (!user) {
+    message.textContent = 'Đang kiểm tra phiên đăng nhập…';
+    user = (await apiRequest('/api/v1/me')).data.user;
+  }
+  if (user.role !== 'ADMIN') throw new Error('Tài khoản không có quyền quản trị.');
   message.textContent = ''; loginScreen.classList.add('hidden'); $('.api-page').classList.remove('hidden'); $('#workspace').classList.remove('hidden'); $('#logout').classList.remove('hidden');
-  await reload().catch(error => { status.textContent = error.message; });
+  status.textContent = 'Đang tải dữ liệu quản trị…';
+  await reload().catch(error => { status.textContent = 'Không tải được dữ liệu. ' + error.message; });
 }
 async function loadFeedback() {
   const { data } = await apiRequest('/api/care/feedback');
@@ -75,11 +87,10 @@ $('#feedback').onclick = async event => {
     await apiRequest('/api/care/feedback/' + button.dataset.feedback, {
       method: 'PATCH', body: { resolved: button.dataset.resolved === '0' }
     });
-    await loadFeedback();
-  } catch (error) { status.textContent = error.message; }
+    } catch (error) { status.textContent = error.message; }
 };
 async function reload() {
-  await loadFeedback();
+  const feedback = loadFeedback().catch(error => { $('#feedback').textContent = error.message; });
   const [accounts, stores, catalog] = await Promise.all([
     allPages('/api/admin/accounts'), allPages('/api/admin/pharmacies?status=all'), allPages('/api/medicines'),
   ]);
@@ -96,6 +107,7 @@ async function reload() {
     <p>${account.is_active ? 'Hoạt động' : 'Đã khóa'}</p>${account.role === 'ADMIN' ? '' : `<button data-account="${account.id}" data-active="${!account.is_active}">${account.is_active ? 'Khóa tài khoản' : 'Mở khóa'}</button>`}</article>`).join('');
   $('#medicines').innerHTML = medicines.map(medicine => `<article><b>${esc(medicine.name)}</b> · ${esc(medicine.strength)} · ${medicine.is_prescription ? 'Kê đơn' : 'Không kê đơn'}
     <button data-edit="${medicine.id}">Sửa</button><button data-remove="${medicine.id}">Ngừng sử dụng</button></article>`).join('') || '<p>Chưa có thuốc. Hãy thêm thuốc để chủ nhà thuốc có thể nhập kho.</p>';
+  await feedback;
   status.textContent = 'Đã tải dữ liệu hệ thống.';
 }
 $('#stores').onclick = async event => {

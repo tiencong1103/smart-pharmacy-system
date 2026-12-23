@@ -13,7 +13,7 @@ export function installProfile(onChange) {
   const button = $('[data-signin]');
   const submit = form.querySelector('[type=submit]');
   const fields = ['name', 'phone', 'address', 'history', 'allergies'];
-  let profile = {};
+  let profile = {}, loadingProfile = false;
   form.querySelector('p').remove();
   const notice = form.querySelector('p');
   notice.textContent = 'Nhà thuốc đã duyệt mà bạn gửi tin nhắn có thể xem tiền sử bệnh và dị ứng đã lưu.';
@@ -47,7 +47,8 @@ export function installProfile(onChange) {
   function render() {
     const account = customer();
     logout.hidden = !account;
-    button.textContent = account ? 'Chỉnh sửa hồ sơ' : 'Đăng nhập / Đăng ký';
+    button.disabled = loadingProfile;
+    button.textContent = loadingProfile ? 'Đang tải hồ sơ…' : account ? 'Chỉnh sửa hồ sơ' : 'Đăng nhập / Đăng ký';
     $('[data-profile-name]').textContent = account ? profile.name || account.name || account.email : 'Chưa đăng nhập';
     $('[data-profile-role]').textContent = account?.email || 'Đăng nhập để xem hồ sơ của bạn.';
     const summary = $('[data-health-summary]');
@@ -79,7 +80,10 @@ export function installProfile(onChange) {
   };
   form.onsubmit = async event => {
     event.preventDefault();
+    if (submit.disabled) return;
     submit.disabled = true;
+    const label = submit.textContent;
+    if (!customer() && mode.value === 'login') submit.textContent = 'Đang đăng nhập…';
     try {
       const save = customer() || mode.value === 'register';
       if (!customer()) {
@@ -91,15 +95,20 @@ export function installProfile(onChange) {
       if (save) {
         const body = Object.fromEntries(fields.map(key => [key, form.elements[key].value]));
         profile = (await apiRequest('/api/care/profile', { method: 'PUT', body })).data;
-      } else await load();
+      } else loadingProfile = true;
       dialog.close();
       render();
-      await syncOrders();
-      onChange();
+      const details = save ? Promise.resolve() : load().finally(() => {
+        loadingProfile = false;
+        render();
+      });
+      Promise.all([details, syncOrders()]).then(() => onChange()).catch(error => {
+        $('[data-profile-status]').textContent = error.message;
+      });
     } catch (error) {
       modeChanged();
       (dialog.open ? errorBox : $('[data-profile-status]')).textContent = error.message;
-    } finally { submit.disabled = false; }
+    } finally { submit.disabled = false; submit.textContent = label; }
   };
   render();
   load().catch(error => { render(); $('[data-profile-status]').textContent = error.message; });

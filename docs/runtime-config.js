@@ -12,5 +12,12 @@
       live = sessionStorage.getItem(key) === '1';
     } catch { /* Storage may be disabled. */ }
   } else live = false;
+  if (live && typeof document !== 'undefined') {
+    const link = document.createElement('link');
+    link.rel = 'preconnect';
+    link.href = host;
+    link.crossOrigin = 'anonymous';
+    document.head.append(link);
+  }
   window.SMART_PHARMACY_CONFIG = Object.freeze({ apiBaseUrl: live ? host : null });
 })();
