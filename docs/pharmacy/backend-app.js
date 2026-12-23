@@ -2,9 +2,9 @@ import { installStoreOrders } from './store-orders.js';
 import { apiRequest, getSession, signIn, signOut } from '../api-client.js';
 import { submitForm } from '../api-ui.js';
 import { mountMessaging } from '../messaging.js';
-import { installDemoOrderDialog } from './demo-order-dialog.js';
+import { installDemoOrderDialog } from './demo-order-dialog.js?v=orders5';
 import { syncOrders } from '../care-client.js';
-import { installOwnerViews } from './owner-views.js';
+import { installOwnerViews } from './owner-views.js?v=orders5';
 const $ = selector => document.querySelector(selector);
 const gate = $('#authGate');
 gate.querySelector('.auth-footnote').remove();
@@ -54,7 +54,7 @@ authForm.onsubmit = event => submitForm(event, async values => {
 const loadStore = installStoreOrders($('#storeOrders'), status);
 const historyView = installDemoOrderDialog({
   getOwnerEmail: () => getSession()?.user?.email,
-  getPharmacy: () => pharmacy,
+  getPharmacy: () => pharmacy || {},
   onConfirmed: () => historyView(),
 });
 let disposeInbox;
@@ -108,9 +108,9 @@ async function reload() {
   pharmacy = data.pharmacy;
   views.showProfile(pharmacy);
   status.textContent = '';
-  const approved = pharmacy?.verification_status === 'approved';
-  $('#createDemoOrderButton').disabled = !approved;
-  $('#createDemoOrderButton').title = approved ? '' : 'Cần hồ sơ được duyệt để tạo đơn hàng';
+  const blocked = pharmacy?.verification_status === 'rejected';
+  $('#createDemoOrderButton').disabled = blocked;
+  $('#createDemoOrderButton').title = blocked ? 'Hồ sơ đã bị từ chối' : '';
   await Promise.all([syncOrders().then(() => historyView()), loadStore(pharmacy)]);
 }
 if (getSession()?.user?.role === 'PHARMACY') openWorkspace().catch(error => { authMessage.textContent = error.message; });

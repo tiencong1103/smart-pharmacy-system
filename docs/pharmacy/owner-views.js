@@ -18,7 +18,6 @@ export function installOwnerViews() {
   $('#salesHistory').previousElementSibling.remove();
   $('#salesHistory').outerHTML = '<div id="storeOrders" hidden></div>';
   $('#view-feedback .pm-demo-label').textContent = 'Phản hồi sẽ được gửi đến quản trị viên.';
-  $('#createDemoOrderButton').disabled = true;
   $('#profileStatus').insertAdjacentHTML('afterend','<button id="reload" type="button" class="button button-ghost">Tải lại</button>');
   $('#profileHours').parentElement.outerHTML = `<div class="field"><label for="district">Quận / huyện</label>
     <input id="district" name="district" maxlength="100"></div>

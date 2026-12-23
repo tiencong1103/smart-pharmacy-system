@@ -28,6 +28,7 @@ async function migrate() {
       [name, JSON.stringify({ name, appliedAt: new Date().toISOString() })]);
     console.log(`Applied ${name}`);
   }
+  await require('./manual-order-owner').ensureManualOrderOwner(db);
 }
 if (require.main === module) migrate().catch(error => {
   console.error(`Migration failed: ${error.message}`); process.exitCode = 1;

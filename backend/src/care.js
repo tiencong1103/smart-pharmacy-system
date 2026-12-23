@@ -52,6 +52,7 @@ router.patch('/feedback/:id', admin, async (req, res) => {
 
 const draftSchema = z.object({
   customerEmail: z.string().trim().email().toLowerCase(), customer: text(150),
+  pickupAddress: text(255),
   fulfillment: z.enum(['pickup','delivery']), address: text(500),
   invoiceDetails: z.object({ sellerTaxId: text(50), buyerTaxId: text(50), buyerAddress: text(500) }),
   items: z.array(z.object({
@@ -61,9 +62,15 @@ const draftSchema = z.object({
 });
 router.post('/orders', owner, async (req, res) => {
   const draft = parse(draftSchema, req.body);
-  const [[pharmacy]] = await pool.execute(
-    "SELECT id,name,address FROM pharmacies WHERE owner_id=? AND verification_status='approved' AND is_active=1", [req.user.id]);
-  if (!pharmacy) throw new ApiError(403, 'Cần nhà thuốc đã duyệt.');
+  const [[store]] = await pool.execute(
+    'SELECT id,name,address,is_active,verification_status FROM pharmacies WHERE owner_id=?', [req.user.id]);
+  if (store && (!store.is_active || store.verification_status === 'rejected'))
+    throw new ApiError(403, 'Hồ sơ đã bị từ chối hoặc ngừng hoạt động.');
+  const pharmacy = store
+    ? { id: store.id, name: store.name, address: store.address }
+    : { id: null, name: 'Chủ nhà thuốc', address: draft.pickupAddress };
+  if (store?.verification_status !== 'approved') pharmacy.name += ' (chưa xác minh)';
+  delete draft.pickupAddress;
   const [[recipient]] = await pool.execute("SELECT id FROM users WHERE email=? AND role='CUSTOMER'", [draft.customerEmail]);
   if (!recipient) throw new ApiError(404, 'Không tìm thấy khách hàng.');
   if (draft.fulfillment === 'pickup') draft.address = pharmacy.address;
@@ -79,13 +86,13 @@ router.post('/orders', owner, async (req, res) => {
   if (!Number.isSafeInteger(total)) throw new ApiError(400, 'Tổng tiền không hợp lệ.');
   const id = 'DH-' + randomUUID();
   const snapshot = { ...draft, pharmacy, subtotal, vat, total };
-  await pool.execute('INSERT INTO manual_orders(id,customer_id,pharmacy_id,snapshot) VALUES (?,?,?,?)',
-    [id, recipient.id, pharmacy.id, JSON.stringify(snapshot)]);
+  await pool.execute('INSERT INTO manual_orders(id,customer_id,pharmacy_id,seller_id,snapshot) VALUES (?,?,?,?,?)',
+    [id, recipient.id, pharmacy.id, req.user.id, JSON.stringify(snapshot)]);
   res.status(201).json({ id });
 });
 
-const join = 'manual_orders o JOIN pharmacies p ON p.id=o.pharmacy_id';
-const scope = role => role === 'customer' ? 'o.customer_id=?' : 'p.owner_id=?';
+const join = 'manual_orders o LEFT JOIN pharmacies p ON p.id=o.pharmacy_id OR (o.pharmacy_id IS NULL AND p.owner_id=o.seller_id)';
+const scope = role => role === 'customer' ? 'o.customer_id=?' : 'COALESCE(o.seller_id,p.owner_id)=?';
 router.get('/orders', participants, async (req, res) => {
   const [rows] = await pool.execute(`SELECT o.id,o.snapshot,o.state,o.created_at AS createdAt,
     o.customer_confirmed_at AS customerConfirmedAt,o.issued_at AS confirmedAt
@@ -99,7 +106,10 @@ router.post('/orders/:id/confirm', participants, async (req, res) => {
     ? ['awaiting_customer','customer_confirmed','customer_confirmed_at']
     : ['customer_confirmed','issued','issued_at'];
   const [result] = await pool.execute(`UPDATE ${join} SET o.state=?, o.${column}=NOW(3)
-    WHERE o.id=? AND o.state=? AND ${scope(req.user.role)} AND p.is_active=1 AND p.verification_status='approved'`,
+    WHERE o.id=? AND o.state=? AND ${scope(req.user.role)} AND
+    ((o.pharmacy_id IS NULL AND p.id IS NULL) OR
+     (p.is_active=1 AND p.verification_status IN ('pending','approved') AND
+      (o.seller_id IS NULL OR p.owner_id=o.seller_id)))`,
     [to, req.params.id, from, req.user.id]);
   if (!result.affectedRows) throw new ApiError(409, 'Không thể xác nhận đơn này.');
   res.sendStatus(204);

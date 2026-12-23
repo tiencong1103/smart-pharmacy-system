@@ -21,6 +21,16 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
   const addressField = document.querySelector('#demoOrderAddressField');
   const fulfillmentLabel = method => method === 'delivery' ? 'Giao tận nơi' : 'Nhận tại nhà thuốc';
   let draft = null;
+  if (apiEnabled) addressField.insertAdjacentHTML('beforebegin',
+    '<div class="field full" hidden><label for="pickupAddress">Địa chỉ khách đến nhận hàng</label><input name="pickupAddress" id="pickupAddress" maxlength="255" placeholder="Nhập địa chỉ khi chưa có hồ sơ nhà thuốc"></div>');
+  function syncPickup() {
+    if (!apiEnabled) return;
+    const input = form.elements.pickupAddress;
+    const needed = form.elements.fulfillment.value === 'pickup' && !getPharmacy()?.address;
+    input.parentElement.hidden = !needed;
+    input.required = needed;
+  }
+  form.elements.fulfillment.addEventListener('change', syncPickup);
   const publish = document.querySelector('#confirmDemoOrderButton');
 
   function showStage(stage) {
@@ -134,6 +144,7 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
     const email = getOwnerEmail();
     if (!email || dialog.open) return;
     const firstItem = resetForm();
+    syncPickup();
     result.textContent = '';
     showStage('edit');
     dialog.showModal();
@@ -228,12 +239,13 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
       form.elements.deliveryAddress.focus();
       return;
     }
-    const profile = getPharmacy();
+    const profile = getPharmacy() || {};
     const subtotal = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
     const order = {
       id: `DH-DEMO-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
       ownerEmail,
       customerEmail: form.elements.customerEmail.value,
+      ...(apiEnabled ? { pickupAddress: form.elements.pickupAddress.value.trim() } : {}),
       customer: form.elements.customer.value.trim(),
       pharmacy: { name: profile.name || 'Nhà thuốc', address: profile.address || '' },
       fulfillment, address: fulfillment === 'delivery' ? deliveryAddress : profile.address || '',
