@@ -35,13 +35,36 @@ test('only validated OCR lines are returned and quota errors do not retry',async
   assert.equal(calls,1);
 });
 test('resolve Helium from Google without guessing an ID or switching models', async()=>{
-  const {findHelium}=require('../src/rx-ai');
+  const {findModels}=require('../src/rx-ai');
   const model={displayName:'Gemini Helium',name:'models/gemini-fixture',supportedGenerationMethods:['generateContent']};
   const send=async(url,opts)=>{
     assert.equal(opts.headers['x-goog-api-key'],'fixture');
     assert(!url.includes('fixture'));
     return Response.json(url.includes('pageToken=next') ? {models:[model]} : {nextPageToken:'next'});
   };
-  assert.equal(await findHelium('fixture',send),'gemini-fixture');
-  await assert.rejects(findHelium('fixture',async()=>Response.json({models:[{...model,displayName:'Gemini Flash'}]})));
+  assert.deepEqual(await findModels('fixture',send),['gemini-fixture']);
+  await assert.rejects(findModels('fixture',async()=>Response.json({models:[{...model,displayName:'Gemini Flash'}]})));
+});
+test('quota fallback respects priority, cooldown and non-quota errors',async()=>{
+  const {findModels,readSample}=require('../src/rx-ai');
+  const models=['3.1 Flash-Lite','3.8 Flash','Helium'].map((name,i)=>({
+    name:'models/gemini-'+i,displayName:'Gemini '+name,supportedGenerationMethods:['generateContent']
+  }));
+  const ids=await findModels('key',async()=>Response.json({models}));
+  assert.deepEqual(ids,['gemini-2','gemini-1','gemini-0']);
+  const calls=[];
+  const send=async url=>{
+    calls.push(url.split('/').pop().split(':')[0]);
+    if (!url.includes('gemini-0')) return new Response(null,{status:429});
+    return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:'{"lines":["Vitamin C"]}'}]}}]});
+  };
+  for(let i=0;i<2;i++) assert.deepEqual(await readSample('jpeg','key',ids,send),{lines:['Vitamin C']});
+  assert.deepEqual(calls,[...ids,'gemini-0']);
+  for(const status of [403,429]){
+    let count=0;
+    await assert.rejects(readSample('jpeg','key',['gemini-a','gemini-b'],async()=>{
+      count++;return new Response(null,{status});
+    }));
+    assert.equal(count,status===403?1:2);
+  }
 });

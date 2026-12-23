@@ -11,23 +11,46 @@ const input = z.object({
   jpeg: z.string().max(1400000).regex(/^\/9j\/[A-Za-z0-9+/]+={0,2}$/)
 }).strict();
 
-let heliumId;
-async function findHelium(key, send = fetch) {
+const priority = ['Gemini Helium','Gemini 3.8 Flash','Gemini 3.6 Flash',
+  'Gemini 3.5 Flash Lite','Gemini 3.1 Flash Lite'];
+const normalize = name => String(name).toLowerCase().replace(/[- ]/g,'');
+let cached;
+class QuotaError extends Error {}
+const cooldown = new Map();
+
+async function readSample(jpeg, key, models, send = fetch) {
+  for (const id of new Set(models)) {
+    if (cooldown.get(id) > Date.now()) continue;
+    try {
+      return await transcribe(jpeg, key, id, send);
+    } catch (err) {
+      if (!(err instanceof QuotaError)) throw err;
+      cooldown.set(id, Date.now() + err.delay);
+    }
+  }
+  throw Error('No remaining Gemini quota');
+}
+
+async function findModels(key, send = fetch) {
+  const available = new Map();
   const url = new URL('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000');
   const signal = AbortSignal.timeout(5000);
   for (let page = 0; page < 5; page++) {
     const response = await send(url.href, {signal, redirect:'error', headers:{'x-goog-api-key':key}});
     if (!response.ok) throw Error('Cannot list Gemini models');
     const {models = [], nextPageToken} = await response.json();
-    const match = models.find(m =>
-      /^Gemini Helium$/i.test(m.displayName) &&
-      /^models[/]gemini-[a-z0-9.-]+$/.test(m.name) &&
-      m.supportedGenerationMethods?.includes('generateContent'));
-    if (match) return match.name.slice(7);
+    for (const model of models) {
+      if (/^models[/]gemini-[a-z0-9.-]+$/.test(model.name) &&
+          model.supportedGenerationMethods?.includes('generateContent')) {
+        available.set(normalize(model.displayName),model.name.slice(7));
+      }
+    }
     if (!nextPageToken) break;
     url.searchParams.set('pageToken', nextPageToken);
   }
-  throw Error('Gemini Helium unavailable');
+  const ids = priority.map(name => available.get(normalize(name))).filter(Boolean);
+  if (!ids.length) throw Error('No supported Gemini models');
+  return ids;
 }
 
 async function transcribe(jpeg, key, model, send = fetch) {
@@ -45,6 +68,12 @@ async function transcribe(jpeg, key, model, send = fetch) {
       }}
     })
   });
+  if (response.status === 429) {
+    const err = new QuotaError();
+    const seconds = Number(response.headers?.get('retry-after'));
+    err.delay = Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 60000;
+    throw err;
+  }
   if (!response.ok) throw Error('Unavailable');
   const candidate=(await response.json()).candidates?.[0];
   if (candidate?.finishReason !== 'STOP') throw Error('Incomplete');
@@ -66,11 +95,18 @@ router.post('/',authenticate,authorize('customer'),limit(3,req=>req.user.id),lim
     const image=Buffer.from(parsed.data.jpeg,'base64');
     if (image.length<64 || image.readUInt16BE(image.length-2)!==0xffd9) return res.sendStatus(400);
     try {
-      const data=await transcribe(parsed.data.jpeg,process.env.GEMINI_API_KEY,
-        process.env.GEMINI_MODEL || (heliumId ??= await findHelium(process.env.GEMINI_API_KEY)));
+      const key = process.env.GEMINI_API_KEY;
+      if (!cached || cached.until <= Date.now()) {
+        cached = {ids: await findModels(key), until: Date.now() + 3600000};
+      }
+      const preferred = process.env.GEMINI_MODEL;
+      const index = cached.ids.indexOf(preferred);
+      const models = !preferred ? cached.ids : index >= 0
+        ? cached.ids.slice(index) : [preferred];
+      const data = await readSample(parsed.data.jpeg, key, models);
       res.json(data);
     } catch {
       res.status(503).json({message:'Gemini không trả về kết quả dùng được.'});
     }
   });
-module.exports={router,transcribe,findHelium};
+module.exports={router,transcribe,findModels,readSample};
