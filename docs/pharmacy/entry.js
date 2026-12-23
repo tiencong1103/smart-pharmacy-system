@@ -1,5 +1,5 @@
 import { apiEnabled } from '../api-client.js';
-if (apiEnabled) await import('./backend-app.js?v=owner-login3');
+if (apiEnabled) await import('./backend-app.js?v=owner-dashboard4');
 else {
   document.querySelector('.auth-footnote').classList.remove('hidden');
   await import('../test-accounts.js');
