@@ -1,0 +1,15 @@
+#status:empty{display:none}
+#status,.feedback-item,.catalog{padding:18px}
+#status{background:#edf4ff;border-radius:10px;color:#164796}
+.feedback-item{border-bottom:1px solid #e5ecf7;overflow-wrap:anywhere}
+.feedback-item p{white-space:pre-wrap;margin:12px 0}
+.new-account{margin:auto;width:min(440px,94vw);border:1px solid #dce6f6;border-radius:16px;padding:24px;color:inherit}
+.new-account::backdrop{background:#15274766}
+.new-account form,#medicineForm{display:grid;gap:14px}
+#medicineForm{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:end;margin:18px 0}
+.new-account label,.catalog label{display:grid;gap:6px}
+.new-account input,.new-account select,.catalog input,.catalog select,.catalog button,.feedback-item button{background:white;color:inherit;border:1px solid #d4e0f3;border-radius:8px;padding:10px;min-width:0;font:inherit}
+.catalog button,.feedback-item button{cursor:pointer;color:#2363cb}
+.catalog button:hover,.feedback-item button:hover{background:#edf4ff}
+#medicines{overflow:auto}
+.stats{gap:16px;margin-bottom:22px}

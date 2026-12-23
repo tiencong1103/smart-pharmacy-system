@@ -2,9 +2,9 @@ import { installStoreOrders } from './store-orders.js';
 import { apiRequest, getSession, signIn, signOut } from '../api-client.js';
 import { submitForm } from '../api-ui.js';
 import { mountMessaging } from '../messaging.js';
-import { installDemoOrderDialog } from './demo-order-dialog.js?v=orders5';
+import { installDemoOrderDialog } from './demo-order-dialog.js?v=orders6';
 import { syncOrders } from '../care-client.js';
-import { installOwnerViews } from './owner-views.js?v=orders5';
+import { installOwnerViews } from './owner-views.js?v=orders6';
 const $ = selector => document.querySelector(selector);
 const gate = $('#authGate');
 gate.querySelector('.auth-footnote').remove();
@@ -83,6 +83,7 @@ $('#profileForm').onsubmit = event => submitForm(event, async values => {
   await reload();
 }, $('#profileStatus'));
 $('#ownerFeedbackForm').onsubmit = event => submitForm(event, async values => {
+  $('#ownerFeedbackStatus').textContent = 'Đang gửi phản hồi…';
   await apiRequest('/api/care/feedback', { method: 'POST', body: values });
   event.target.reset();
   $('#ownerFeedbackStatus').textContent = 'Đã gửi phản hồi.';
@@ -111,6 +112,16 @@ async function reload() {
   const blocked = pharmacy?.verification_status === 'rejected';
   $('#createDemoOrderButton').disabled = blocked;
   $('#createDemoOrderButton').title = blocked ? 'Hồ sơ đã bị từ chối' : '';
-  await Promise.all([syncOrders().then(() => historyView()), loadStore(pharmacy)]);
+  Promise.all([syncOrders().then(() => historyView()), loadStore(pharmacy)])
+    .catch(error => { status.textContent = 'Chưa tải được đơn hoặc kho. ' + error.message; });
 }
+async function checkApproval() {
+  if (document.hidden || !pharmacy || pharmacy.verification_status !== 'pending' || getSession()?.user?.role !== 'PHARMACY') return;
+  try {
+    const data = await apiRequest('/api/owner/workspace');
+    if (data.pharmacy && data.pharmacy.verification_status !== pharmacy.verification_status) await reload();
+  } catch (error) { status.textContent = error.message; }
+}
+window.addEventListener('focus',checkApproval);
+setInterval(checkApproval,20000);
 if (getSession()?.user?.role === 'PHARMACY') openWorkspace().catch(error => { authMessage.textContent = error.message; });

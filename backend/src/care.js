@@ -88,7 +88,7 @@ router.post('/orders', owner, async (req, res) => {
   const snapshot = { ...draft, pharmacy, subtotal, vat, total };
   await pool.execute('INSERT INTO manual_orders(id,customer_id,pharmacy_id,seller_id,snapshot) VALUES (?,?,?,?,?)',
     [id, recipient.id, pharmacy.id, req.user.id, JSON.stringify(snapshot)]);
-  res.status(201).json({ id });
+  res.status(201).json({ id, order: { ...snapshot, id, state: 'awaiting_customer', createdAt: new Date().toISOString() } });
 });
 
 const join = 'manual_orders o LEFT JOIN pharmacies p ON p.id=o.pharmacy_id OR (o.pharmacy_id IS NULL AND p.owner_id=o.seller_id)';

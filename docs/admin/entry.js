@@ -1,7 +1,7 @@
 const button = document.querySelector('#loginForm button');
 try {
   const { apiEnabled } = await import('../api-client.js');
-  if (apiEnabled) await import('./backend-app.js?v=login3');
+  if (apiEnabled) await import('./backend-app.js?v=live6');
   else {
     document.querySelector('#adminEmail').value = 'admin@smartpharmacy.vn';
     document.querySelector('#adminPassword').value = 'admin123';

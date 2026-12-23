@@ -143,6 +143,8 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
   document.querySelector('#createDemoOrderButton').onclick = () => {
     const email = getOwnerEmail();
     if (!email || dialog.open) return;
+    send.disabled = false;
+    send.textContent = 'Kiểm tra đơn hàng';
     const firstItem = resetForm();
     syncPickup();
     result.textContent = '';
@@ -218,10 +220,18 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
   });
   form.addEventListener('input', updateTotal);
   form.elements.fulfillment.addEventListener('change', updateAddressField);
+  const send = form.querySelector('button[type=submit]');
+  dialog.addEventListener('cancel', event => {
+    if (document.querySelector('#closeDemoOrderButton').disabled) event.preventDefault();
+  });
+  form.addEventListener('invalid', event => {
+    result.textContent = 'Kiểm tra lại ' + (event.target.labels?.[0]?.textContent.trim() || 'thông tin đơn hàng') + '.';
+  }, true);
   form.onsubmit = async event => {
     event.preventDefault();
+    if (send.disabled) return;
     const ownerEmail = getOwnerEmail();
-    if (!ownerEmail) { dialog.close(); return; }
+    if (!ownerEmail) { result.textContent = 'Phiên đã hết hạn. Hãy đăng nhập lại.'; return; }
     const items = readItems();
     if (items.some(item => !item.product)) {
       result.textContent = 'Hãy nhập tên cho từng sản phẩm.';
@@ -242,7 +252,7 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
     const profile = getPharmacy() || {};
     const subtotal = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
     const order = {
-      id: `DH-DEMO-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+      id: apiEnabled ? null : `DH-DEMO-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
       ownerEmail,
       customerEmail: form.elements.customerEmail.value,
       ...(apiEnabled ? { pickupAddress: form.elements.pickupAddress.value.trim() } : {}),
@@ -257,12 +267,29 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
         buyerAddress: form.elements.buyerAddress.value.trim(),
       },
     };
+    send.disabled = true;
+    send.textContent = 'Đang gửi…';
+    result.textContent = 'Đang gửi bản kiểm tra cho khách hàng…';
+    document.querySelector('#closeDemoOrderButton').disabled = true;
+    let saved = false;
     try {
       draft = await sendDemoOrder(order);
+      saved = true;
       showReview(draft);
-      document.querySelector('#editDemoOrderButton').focus();
+      dialog.scrollTop = 0;
+      document.querySelector('#editDemoOrderButton').focus({preventScroll:true});
     } catch (error) {
-      result.textContent = error.message || 'Không gửi được đơn demo.';
+      saved ||= !!error.saved;
+      showStage('edit');
+      result.textContent = saved && !error.saved ? 'Đã lưu đơn. Vui lòng xem lịch sử bán hàng.' :
+        error.status === 403 && error.message.includes('đã duyệt') ? 'Máy chủ đang chạy bản cũ. Hãy cập nhật PharmaLink rồi thử lại.' :
+        error.name === 'TimeoutError' ? 'Chưa nhận được xác nhận. Kiểm tra lịch sử trước khi gửi lại.' :
+        error.message || 'Không gửi được đơn hàng.';
+      result.scrollIntoView({block:'nearest'});
+    } finally {
+      send.disabled = saved;
+      send.textContent = saved ? 'Đã gửi' : 'Kiểm tra đơn hàng';
+      document.querySelector('#closeDemoOrderButton').disabled = false;
     }
   };
   return showHistory;

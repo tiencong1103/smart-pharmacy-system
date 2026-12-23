@@ -21,7 +21,10 @@ test('Manual orders use the authenticated seller with or without a verified stor
   const post = () => request(app).post('/orders').send({seller_id:'someoneElse',
     customerEmail:'buyer@example.org', fulfillment:'pickup', pickupAddress:'Hà Nội',
     invoiceDetails:{},items:[{product:'Test',quantity:2,unitPrice:12000,vatRate:0}]});
-  await post().expect(201);
+  const {body} = await post().expect(201);
+  assert.equal(body.order.id, saved[0]);
+  assert.equal(body.order.state, "awaiting_customer");
+  assert.equal(body.order.total, 24000);
   assert.deepEqual(saved.slice(1,4),['buyer1',null,'owner1']);
   assert.equal(JSON.parse(saved[4]).address,'Hà Nội');
   store={id:5,name:'Test',address:'Huế',verification_status:'pending',is_active:1};

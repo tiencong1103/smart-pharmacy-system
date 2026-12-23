@@ -19,5 +19,5 @@
     link.crossOrigin = 'anonymous';
     document.head.append(link);
   }
-  window.SMART_PHARMACY_CONFIG = Object.freeze({ apiBaseUrl: live ? host : null });
+  window.SMART_PHARMACY_CONFIG = Object.freeze({ apiBaseUrl: live ? host : null, passwordOnlyLogin: live });
 })();

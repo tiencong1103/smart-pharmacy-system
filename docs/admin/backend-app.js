@@ -1,7 +1,7 @@
 import { apiRequest, getSession, signIn, signOut, allPages } from '../api-client.js';
-import { escapeHtml as esc, installStyles, submitForm } from '../api-ui.js';
+import { escapeHtml as esc, submitForm } from '../api-ui.js';
 import { openPharmacyDetails } from './pharmacy-details.js';
-installStyles();
+
 const loginScreen = document.querySelector('#loginScreen');
 const login = loginScreen.querySelector('#loginForm');
 loginScreen.querySelector('#adminEmail').name = 'email';
@@ -22,21 +22,15 @@ loginScreen.querySelector('.demo-note').outerHTML = `
     <button class="button primary full" type="submit">Xác nhận MFA</button>
   </form>`;
 }
-document.body.innerHTML = `<main class="api-page hidden">
-<header><div><a href="../index.html">← Trang khách hàng</a><h1>Quản trị hệ thống</h1></div><button id="logout" class="hidden">Đăng xuất</button></header>
-<p id="status" role="status"></p>
-<div id="workspace" class="hidden"><button id="reload">Tải lại dữ liệu</button><p id="stats"></p>
-<section><h2>Hồ sơ nhà thuốc</h2><div id="stores"></div></section>
-<section><h2>Tài khoản</h2><div id="accounts"></div></section>
-<section><h2>Danh mục thuốc dùng chung</h2><form id="medicineForm">
+
+document.querySelector('.main').insertAdjacentHTML('beforeend', `<section id="view-medicines" class="view"><div class="panel catalog"><h2>Danh mục thuốc dùng chung</h2><form id="medicineForm">
 <input name="id" type="hidden"><label>Tên thuốc<input name="name" maxlength="200" required></label>
 <label>Hoạt chất<input name="active_ingredient" maxlength="200"></label><label>Hàm lượng<input name="strength" maxlength="50"></label>
 <label>Dạng bào chế<input name="dosage_form" maxlength="50"></label><label>Nhóm thuốc<input name="category" maxlength="80"></label>
 <label>Đơn vị<input name="unit" maxlength="30"></label><label>Loại thuốc<select name="is_prescription"><option value="0">Không kê đơn</option><option value="1">Kê đơn</option></select></label>
-<button type="submit">Lưu thuốc</button><button type="reset">Hủy chỉnh sửa</button></form><div id="medicines"></div></section>
-<section><h2>Phản ánh và phản hồi</h2><div id="feedback"></div></section>
-</div></main>`;
-document.body.prepend(loginScreen);
+<button type="submit">Lưu thuốc</button><button type="reset">Hủy chỉnh sửa</button></form><div id="medicines"></div></div></section>
+`);
+document.querySelector('.topbar').insertAdjacentHTML('afterend','<p id="status" role="status"></p>');
 const message = loginScreen.querySelector("#loginError");
 const $ = selector => document.querySelector(selector), status = $('#status');
 let enrollmentToken, medicines = [], pharmacies = [];
@@ -68,76 +62,25 @@ async function openWorkspace(user) {
     user = (await apiRequest('/api/v1/me')).data.user;
   }
   if (user.role !== 'ADMIN') throw new Error('Tài khoản không có quyền quản trị.');
-  message.textContent = ''; loginScreen.classList.add('hidden'); $('.api-page').classList.remove('hidden'); $('#workspace').classList.remove('hidden'); $('#logout').classList.remove('hidden');
-  status.textContent = 'Đang tải dữ liệu quản trị…';
-  await reload().catch(error => { status.textContent = 'Không tải được dữ liệu. ' + error.message; });
+
+  message.textContent = '';
+  loginScreen.classList.add('hidden');
+  $('#adminApp').classList.remove('hidden');
+  $('.user-area small').textContent = user.email;
+  activityKey = 'pharmalink.admin.' + user.id;
+  try { events = JSON.parse(sessionStorage.getItem(activityKey) || '[]'); } catch { events = []; }
+  record('Đã mở trang quản trị.');
+  refresh();
 }
-async function loadFeedback() {
-  const { data } = await apiRequest('/api/care/feedback');
-  $('#feedback').innerHTML = data.map(item => `<article>
-    <strong>${esc(item.email)} · ${esc(item.role)}</strong>
-    <small>${esc(new Date(item.created_at).toLocaleString('vi-VN'))}</small>
-    <p>${esc(item.body)}</p><button data-feedback="${item.id}" data-resolved="${item.resolved}">
-    ${item.resolved ? 'Đã xử lý · Mở lại' : 'Đánh dấu đã xử lý'}</button></article>`).join('') || 'Chưa có phản ánh.';
-}
-$('#feedback').onclick = async event => {
-  const button = event.target.closest('[data-feedback]');
-  if (!button) return;
-  try {
-    await apiRequest('/api/care/feedback/' + button.dataset.feedback, {
-      method: 'PATCH', body: { resolved: button.dataset.resolved === '0' }
-    });
-    } catch (error) { status.textContent = error.message; }
-};
-async function reload() {
-  const feedback = loadFeedback().catch(error => { $('#feedback').textContent = error.message; });
-  const [accounts, stores, catalog] = await Promise.all([
-    allPages('/api/admin/accounts'), allPages('/api/admin/pharmacies?status=all'), allPages('/api/medicines'),
-  ]);
-  medicines = catalog;
-  pharmacies = stores;
-  $('#stats').textContent = `${accounts.length} tài khoản · ${stores.length} nhà thuốc · ${stores.filter(p => p.verification_status === 'pending').length} hồ sơ chờ duyệt`;
-  const statusLabel = { approved: 'Đã duyệt', pending: 'Chờ duyệt', rejected: 'Từ chối' };
-  $('#stores').innerHTML = stores.map(store => `<article><b>${esc(store.name)}</b><p>${esc(store.address)} · ${esc(store.phone)}</p>
-    <p>${statusLabel[store.verification_status]} · Tọa độ: ${store.lat}, ${store.lng}</p>
-    <button type="button" data-store-details="${store.id}" aria-haspopup="dialog" aria-label="Xem chi tiết ${esc(store.name)}">Xem chi tiết</button>
-    <button data-store="${store.id}" data-verification="approved">Duyệt</button>
-    <button data-store="${store.id}" data-verification="rejected">Từ chối</button></article>`).join('') || '<p>Chưa có hồ sơ nhà thuốc.</p>';
-  $('#accounts').innerHTML = accounts.map(account => `<article><b>${esc(account.name)}</b> · ${esc(account.email)} · ${esc(account.role)}
-    <p>${account.is_active ? 'Hoạt động' : 'Đã khóa'}</p>${account.role === 'ADMIN' ? '' : `<button data-account="${account.id}" data-active="${!account.is_active}">${account.is_active ? 'Khóa tài khoản' : 'Mở khóa'}</button>`}</article>`).join('');
+async function loadMedicines() {
+  medicines = await allPages('/api/medicines');
   $('#medicines').innerHTML = medicines.map(medicine => `<article><b>${esc(medicine.name)}</b> · ${esc(medicine.strength)} · ${medicine.is_prescription ? 'Kê đơn' : 'Không kê đơn'}
     <button data-edit="${medicine.id}">Sửa</button><button data-remove="${medicine.id}">Ngừng sử dụng</button></article>`).join('') || '<p>Chưa có thuốc. Hãy thêm thuốc để chủ nhà thuốc có thể nhập kho.</p>';
-  await feedback;
-  status.textContent = 'Đã tải dữ liệu hệ thống.';
 }
-$('#stores').onclick = async event => {
-  const detailsButton = event.target.closest('[data-store-details]');
-  if (detailsButton) {
-    const pharmacy = pharmacies.find(store => String(store.id) === detailsButton.dataset.storeDetails);
-    if (pharmacy) openPharmacyDetails(pharmacy, { loadDetails: async () => {
-      const result = await apiRequest(`/api/admin/pharmacies/${pharmacy.id}`);
-      return result.data;
-    } });
-    return;
-  }
-  const button = event.target.closest('[data-store]'); if (!button) return; button.disabled = true;
-  try {
-    await apiRequest(`/api/admin/pharmacies/${button.dataset.store}/verification`, { method: 'PATCH', body: { status: button.dataset.verification } });
-    await reload(); status.textContent = 'Đã cập nhật hồ sơ và quyền tài khoản chủ nhà thuốc.';
-  } catch (error) { status.textContent = error.message; button.disabled = false; }
-};
-$('#accounts').onclick = async event => {
-  const button = event.target.closest('[data-account]'); if (!button) return; button.disabled = true;
-  try {
-    await apiRequest(`/api/v1/admin/users/${button.dataset.account}/active`, { method: 'PATCH',
-      headers: { 'Idempotency-Key': crypto.randomUUID() }, body: { isActive: button.dataset.active === 'true' } });
-    await reload();
-  } catch (error) { status.textContent = error.message; button.disabled = false; }
-};
 $('#medicineForm').onsubmit = event => submitForm(event, async values => {
   const { id, ...body } = values;
   await apiRequest(id ? `/api/medicines/${id}` : '/api/medicines', { method: id ? 'PUT' : 'POST', body });
-  event.target.reset(); await reload(); status.textContent = 'Đã lưu danh mục thuốc.';
+  event.target.reset(); await loadMedicines(); status.textContent = 'Đã lưu danh mục thuốc.';
 }, status);
 $('#medicines').onclick = async event => {
   const edit = event.target.closest('[data-edit]'), remove = event.target.closest('[data-remove]');
@@ -147,13 +90,175 @@ $('#medicines').onclick = async event => {
     form.scrollIntoView({ behavior: 'smooth' });
   }
   if (remove && confirm('Ngừng sử dụng thuốc này trong danh mục?')) {
-    try { await apiRequest(`/api/medicines/${remove.dataset.remove}`, { method: 'DELETE' }); await reload(); }
+    try { await apiRequest(`/api/medicines/${remove.dataset.remove}`, { method: 'DELETE' }); await loadMedicines(); }
     catch (error) { status.textContent = error.message; }
   }
 };
-$('#logout').onclick = async () => {
-  try { await signOut(); } catch (error) { message.textContent = error.message; }
-  loginScreen.classList.remove('hidden'); $('.api-page').classList.add('hidden'); $('#workspace').classList.add('hidden'); $('#logout').classList.add('hidden');
+
+let accounts = [], events = [], activityKey, view = 'overview';
+const titles = {overview:'Tổng quan hệ thống',accounts:'Quản lý tài khoản',pharmacies:'Quản lý nhà thuốc',activity:'Nhật ký hoạt động',feedback:'Phản hồi',medicines:'Danh mục thuốc'};
+const roles = {CUSTOMER:'Khách hàng',PHARMACY:'Chủ nhà thuốc',ADMIN:'Quản trị viên'};
+const labels = {pending:'Chờ duyệt',approved:'Đã duyệt',rejected:'Từ chối'};
+const active = value => [1,'1',true,'true'].includes(value);
+const matches = (id, value) => $(id).value === 'all' || $(id).value === value;
+const contains = (id, ...values) => values.join(' ').toLowerCase().includes($(id).value.trim().toLowerCase());
+const update = (id, value) => { $(id).textContent = value; };
+const app = $('#adminApp');
+app.classList.add('live');
+$('.sidebar nav').insertAdjacentHTML('beforeend','<button class="nav-item" data-view="medicines"><span>✚</span>Danh mục thuốc</button>');
+$('.sidebar-foot').innerHTML = '<span class="online-dot"></span>PharmaLink';
+$('.user-area').insertAdjacentHTML('afterbegin','<button class="button light" id="reload">Tải lại</button>');
+$('.disclaimer').remove();
+$('#view-feedback .demo-note').remove();
+update('[data-view=feedback]','✎　Phản hồi');
+update('#view-feedback h2','Phản hồi');
+update('#view-feedback .section-heading p','Ý kiến từ khách hàng và chủ nhà thuốc.');
+update('#view-accounts .section-heading p','Tìm kiếm, lọc và quản lý trạng thái tài khoản.');
+update('#view-activity .section-heading p','Thao tác quản trị trong tab này.');
+function record(message) {
+  if (message) events.unshift({message, time:new Date().toLocaleString('vi-VN')});
+  events = events.slice(0,100);
+  try { sessionStorage.setItem(activityKey,JSON.stringify(events)); } catch {}
+  $('#activityRows').innerHTML = events.map(e=>`<div class="activity-row"><span class="activity-dot"></span><div><p>${esc(e.message)}</p><small>${esc(e.time)}</small></div></div>`).join('');
+  $('#activityEmpty').classList.toggle('hidden',!!events.length);
+}
+$('#clearActivityButton').onclick = () => {
+  if (confirm('Xóa nhật ký trong tab này?')) { events=[]; record(); }
 };
-$('#reload').onclick = () => reload().catch(error => { status.textContent = error.message; });
-if (getSession()?.user?.role === 'ADMIN') openWorkspace().catch(error => { message.textContent = error.message; });
+function renderAccounts() {
+  const rows = accounts.filter(a=>contains('#accountSearch',a.name,a.email) && matches('#roleFilter',a.kind) && matches('#accountStatusFilter',a.state));
+  $('#accountRows').innerHTML = rows.map(a=>`<tr><td><div class="person"><span class="person-avatar">${esc((a.name||a.email).slice(0,2).toUpperCase())}</span>
+    <div><b>${esc(a.name)}</b><small>${esc(a.email)}</small></div></div></td><td><span class="role-pill ${a.kind}">${esc(roles[a.role])}</span></td>
+    <td>${esc(String(a.created_at||'').slice(0,10))}</td><td><span class="status-pill ${a.state}">${a.state==='active'?'Hoạt động':'Đã khóa'}</span></td>
+    <td>${a.role==='ADMIN'?'—':`<button class="small-button ${a.state==='active'?'danger':''}" data-account="${esc(a.id)}" data-active="${a.state==='locked'}">${a.state==='active'?'Khóa tài khoản':'Mở khóa'}</button>`}</td></tr>`).join('');
+  $('#accountEmpty').classList.toggle('hidden',!!rows.length);
+}
+function row(p,overview=false) {
+  const id=esc(String(p.id)), state=p.verification_status;
+  return `<tr><td><b>${esc(p.name)}</b><br><small>#${id}</small></td><td>${esc(p.owner_name || p.owner_email || 'Xem chi tiết')}</td><td>${esc(p.address)}</td>
+    ${overview?'':`<td><span class="status-pill ${esc(state)}">${esc(labels[state])}</span></td>`}
+    <td><div class="actions"><button class="small-button" data-store-details="${id}">Xem chi tiết</button>
+    ${state==='approved'?'':`<button class="small-button" data-store="${id}" data-verification="approved">Duyệt</button>`}
+    ${state==='rejected'?'':`<button class="small-button danger" data-store="${id}" data-verification="rejected">Từ chối</button>`}</div></td></tr>`;
+}
+function renderStores() {
+  const pending=pharmacies.filter(p=>p.verification_status==='pending');
+  update('#statPending',pending.length);
+  update('#statPharmacies',pharmacies.length);
+  $('#pendingPreview').innerHTML=pending.length?`<div class="table-wrap"><table><thead><tr><th>NHÀ THUỐC</th><th>CHỦ SỞ HỮU</th><th>ĐỊA CHỈ</th><th>THAO TÁC</th></tr></thead><tbody>${pending.slice(0,5).map(p=>row(p,true)).join('')}</tbody></table></div>`:'<div class="empty">Không có nhà thuốc chờ duyệt.</div>';
+  const filtered=pharmacies.filter(p=>contains('#pharmacySearch',p.name,p.address,p.owner_name,p.owner_email) && matches('#pharmacyStatusFilter',p.verification_status));
+  $('#pharmacyRows').innerHTML=filtered.map(p=>row(p)).join('');
+  $('#pharmacyEmpty').classList.toggle('hidden',!!filtered.length);
+}
+$('#view-accounts .filters').oninput=renderAccounts;
+$('#view-pharmacies .filters').oninput=renderStores;
+const loaders = {
+  async accounts() {
+    const data=await allPages('/api/admin/accounts');
+    accounts=data.map(a=>({...a,kind:({PHARMACY:'owner',ADMIN:'admin',CUSTOMER:'customer'})[a.role],state:active(a.is_active)?'active':'locked'}));
+    update('#statAccounts',accounts.length);
+    update('#statActive',accounts.filter(a=>a.state==='active').length);
+    renderAccounts();
+  },
+  async pharmacies() {
+    pharmacies=await allPages('/api/admin/pharmacies?status=all');
+    pharmacies.sort((a,b)=>Number(b.verification_status==='pending')-Number(a.verification_status==='pending') || b.id-a.id);
+    renderStores();
+  },
+  async feedback() {
+    const {data}=await apiRequest('/api/care/feedback');
+    $('#demoFeedbackList').innerHTML=data.map(f=>`<article class="feedback-item"><b>${esc(roles[f.role] || f.role)} · ${esc(f.email)}</b>
+      <small>${esc(new Date(f.created_at).toLocaleString('vi-VN'))}</small><p>${esc(f.body)}</p>
+      <button class="small-button" data-feedback="${esc(String(f.id))}" data-resolved="${active(f.resolved)}">${active(f.resolved)?'Đã xử lý · Mở lại':'Đánh dấu đã xử lý'}</button></article>`).join('') || '<div class="empty">Chưa có phản hồi.</div>';
+    update('[data-view=feedback]', '✎　Phản hồi ('+data.filter(f=>!active(f.resolved)).length+')');
+  },
+  medicines:loadMedicines
+};
+const running = new Map();
+function load(key) {
+  if (!running.has(key)) running.set(key,loaders[key]().finally(()=>running.delete(key)));
+  return running.get(key);
+}
+async function refresh(silent=false) {
+  const keys=view==='overview'?['pharmacies','accounts','feedback']:[view].filter(k=>loaders[k]);
+  if (!silent) update('#status',keys.length?'Đang tải…':'');
+  const current=view;
+  const results=await Promise.allSettled(keys.map(load));
+  if (current!==view) return;
+  const errors=results.flatMap((r,i)=>r.status==='rejected'?[titles[keys[i]]+' — '+r.reason.message]:[]);
+  if (errors.length || !silent) update('#status',errors.join(' · '));
+}
+function navigate(key) {
+  view=key;
+  update('#pageTitle',titles[key]);
+  for (const el of app.querySelectorAll('.view')) el.classList.toggle('active',el.id==='view-'+key);
+  for (const el of app.querySelectorAll('.nav-item')) el.classList.toggle('active',el.dataset.view===key);
+  window.scrollTo(0,0);
+  refresh();
+}
+$('#reload').onclick=()=>refresh();
+const autoRefresh=()=>{
+  if (!document.hidden && !app.classList.contains('hidden') && ['overview','pharmacies','feedback'].includes(view)) refresh(true);
+};
+setInterval(autoRefresh,20000);
+window.addEventListener('focus',autoRefresh);
+app.addEventListener('click',async event=>{
+  const nav=event.target.closest('[data-view],[data-go]');
+  if (nav) return navigate(nav.dataset.view || nav.dataset.go);
+  const detailsButton = event.target.closest('[data-store-details]');
+  if (detailsButton) {
+    const pharmacy = pharmacies.find(store => String(store.id) === detailsButton.dataset.storeDetails);
+    if (pharmacy) openPharmacyDetails(pharmacy, { loadDetails: async () => {
+      const result = await apiRequest(`/api/admin/pharmacies/${pharmacy.id}`);
+      return result.data;
+    } });
+    return;
+  }
+  const button=event.target.closest('[data-account],[data-store],[data-feedback]');
+  if (!button || button.disabled) return;
+  const {account,store,verification,feedback,resolved}=button.dataset;
+  const key=account?'accounts':store?'pharmacies':'feedback';
+  button.disabled=true;
+  try {
+    update('#status','Đang lưu…');
+    let action;
+    if (store) {
+      await apiRequest('/api/admin/pharmacies/'+store+'/verification',{method:'PATCH',body:{status:verification}});
+      action=labels[verification]+' nhà thuốc #'+store;
+    } else if (account) {
+      const enable=button.dataset.active==='true';
+      await apiRequest('/api/v1/admin/users/'+account+'/active',{method:'PATCH',headers:{'Idempotency-Key':crypto.randomUUID()},body:{isActive:enable}});
+      action=(enable?'Mở khóa':'Khóa')+' tài khoản '+account;
+    } else {
+      await apiRequest('/api/care/feedback/'+feedback,{method:'PATCH',body:{resolved:resolved!=='true'}});
+      action=(resolved==='true'?'Mở lại':'Đã xử lý')+' phản hồi #'+feedback;
+    }
+    record(action);
+    await running.get(key)?.catch(()=>{});
+    await load(key);
+    update('#status',action);
+  } catch(error) { update('#status',error.message); }
+  finally {button.disabled=false;}
+});
+$('#addAccountButton').onclick=()=>{
+  const dialog=document.createElement('dialog');
+  dialog.className='new-account';
+  dialog.innerHTML=`<form><h2>Thêm tài khoản</h2><label>Họ tên<input required name="name" maxlength="80"></label>
+    <label>Email<input type="email" required name="email"></label><label>Mật khẩu<input type="password" required minlength="8" name="password" autocomplete="new-password"></label>
+    <label>Vai trò<select name="role"><option value="CUSTOMER">Khách hàng</option><option value="PHARMACY">Chủ nhà thuốc</option></select></label>
+    <p role="alert"></p><button class="button light" type="button">Hủy</button> <button class="button primary" type="submit">Tạo tài khoản</button></form>`;
+  document.body.append(dialog);
+  dialog.onclose=()=>dialog.remove();
+  dialog.querySelector('button').onclick=()=>dialog.close();
+  dialog.querySelector('form').onsubmit=e=>submitForm(e,async body=>{
+    await apiRequest('/api/v1/auth/register',{method:'POST',auth:false,body});
+    dialog.close();
+    record('Đã tạo tài khoản '+body.email);
+    refresh();
+  },dialog.querySelector('p'));
+  dialog.showModal();
+};
+$('#logoutButton').onclick=async()=>{
+  try { await signOut(); } finally { location.reload(); }
+};
+if (getSession()?.user?.role==='ADMIN') openWorkspace().catch(error=>{message.textContent=error.message;});
