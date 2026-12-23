@@ -6,7 +6,7 @@ PharmaLink đọc ảnh trong trình duyệt trước. Không gửi đơn thật
 
 Dùng dự án [Google AI Studio](https://aistudio.google.com/apikey) có Free tier, không liên kết thanh toán. Kiểm tra [giá](https://ai.google.dev/gemini-api/docs/pricing) và [điều khoản](https://ai.google.dev/gemini-api/terms) trước khi bật. Gói Gemini cá nhân không xác định hạn mức API. Máy chủ không kiểm tra được trạng thái thanh toán của dự án.
 
-Đặt GEMINI_API_KEY trong môi trường riêng của backend và GEMINI_FREE_PROJECT=yes sau khi kiểm tra dự án. Không đưa khóa vào docs, Git hoặc nhật ký. GEMINI_MODEL mặc định là gemini-3.1-flash-lite. Có thể đặt biến này thành mã mô hình hỗ trợ ảnh và JSON đang được cấp miễn phí trong dự án. Khởi động lại máy chủ. Để tắt, bỏ GEMINI_FREE_PROJECT và khởi động lại.
+Đặt GEMINI_API_KEY trong môi trường riêng của backend và GEMINI_FREE_PROJECT=yes sau khi kiểm tra dự án. Không đưa khóa vào docs, Git hoặc nhật ký. Khi chưa đặt GEMINI_MODEL, máy chủ tra mã Gemini Helium từ Google khi nhận yêu cầu đầu tiên. Nếu không tìm thấy hoặc gặp lỗi, hãy dùng OCR trên thiết bị. Có thể đặt biến này thành mã mô hình hỗ trợ ảnh và JSON đang được cấp miễn phí trong dự án. Khởi động lại máy chủ. Để tắt, bỏ GEMINI_FREE_PROJECT và khởi động lại.
 
 Bản Windows đóng gói có Cai-Gemini.cmd để lưu khóa vào hồ sơ Windows bằng DPAPI và Tat-Gemini.cmd để xóa khóa trên máy. Chạy lại Chia-se.cmd sau mỗi thay đổi.
 

@@ -34,3 +34,14 @@ test('only validated OCR lines are returned and quota errors do not retry',async
   await assert.rejects(run(async()=>{calls++;return new Response(null,{status:429});}));
   assert.equal(calls,1);
 });
+test('resolve Helium from Google without guessing an ID or switching models', async()=>{
+  const {findHelium}=require('../src/rx-ai');
+  const model={displayName:'Gemini Helium',name:'models/gemini-fixture',supportedGenerationMethods:['generateContent']};
+  const send=async(url,opts)=>{
+    assert.equal(opts.headers['x-goog-api-key'],'fixture');
+    assert(!url.includes('fixture'));
+    return Response.json(url.includes('pageToken=next') ? {models:[model]} : {nextPageToken:'next'});
+  };
+  assert.equal(await findHelium('fixture',send),'gemini-fixture');
+  await assert.rejects(findHelium('fixture',async()=>Response.json({models:[{...model,displayName:'Gemini Flash'}]})));
+});
