@@ -169,7 +169,7 @@ const loaders = {
     const {data}=await apiRequest('/api/care/feedback');
     $('#demoFeedbackList').innerHTML=data.map(f=>`<article class="feedback-item"><b>${esc(roles[f.role] || f.role)} · ${esc(f.email)}</b>
       <small>${esc(new Date(f.created_at).toLocaleString('vi-VN'))}</small><p>${esc(f.body)}</p>
-      <button class="small-button" data-feedback="${esc(String(f.id))}" data-resolved="${active(f.resolved)}">${active(f.resolved)?'Đã xử lý · Mở lại':'Đánh dấu đã xử lý'}</button></article>`).join('') || '<div class="empty">Chưa có phản hồi.</div>';
+      <button class="small-button" data-feedback="${esc(String(f.id))}" data-resolved="${active(f.resolved)}">${active(f.resolved)?'Đã xử lý · Mở lại':'Đánh dấu đã xử lý'}</button></article>`).join('') || '<div class="feedback-empty"><span aria-hidden="true">✎</span><h3>Chưa có phản hồi</h3><p>Phản hồi từ khách hàng và chủ nhà thuốc sẽ xuất hiện tại đây.</p></div>';
     update('[data-view=feedback]', '✎　Phản hồi ('+data.filter(f=>!active(f.resolved)).length+')');
   },
   medicines:loadMedicines
