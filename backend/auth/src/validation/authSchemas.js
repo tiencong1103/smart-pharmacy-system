@@ -15,6 +15,7 @@ const registerSchema = z.object({
 }).strict();
 
 const loginSchema = z.object({
+  role: z.enum(Object.values(Roles)).optional(),
   totp: z.string().regex(/^\d{6}$/).optional(),
   email: emailSchema,
   password: z.string().min(1, 'Mật khẩu là bắt buộc.').max(1024)

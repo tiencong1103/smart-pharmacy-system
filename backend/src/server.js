@@ -9,6 +9,7 @@ let server, io, redisClient, shuttingDown = false;
 
 async function start({ socketOrigins } = {}) {
   await require('../auth/src/config/db')();
+  await require('../auth/src/db/emailRole')(db);
   await require('../scripts/manual-order-owner').ensureManualOrderOwner(db);
   await pool.query('SELECT id FROM medicines LIMIT 1');
   await sequelize.authenticate();

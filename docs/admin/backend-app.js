@@ -36,7 +36,7 @@ const $ = selector => document.querySelector(selector), status = $('#status');
 let enrollmentToken, medicines = [], pharmacies = [];
 $('#loginForm').onsubmit = event => submitForm(event, async values => {
   message.textContent = "Đang kiểm tra tài khoản…";
-  const data = await signIn(values.email, values.password, { totp: values.totp });
+  const data = await signIn(values.email, values.password, { role: 'ADMIN', totp: values.totp });
   if (data.mfaEnrollmentRequired) {
     if (passwordOnly) throw new Error('Hãy khởi động lại PharmaLink bằng bản mới.');
     enrollmentToken = data.enrollmentToken;
