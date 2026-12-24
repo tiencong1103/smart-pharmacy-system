@@ -65,7 +65,11 @@ export function sampleReader(dialog) {
       if (jpeg.length>1400000) { info.textContent='Hãy cắt ảnh nhỏ hơn.'; return; }
       const {lines}=await apiRequest('/api/rx-ai',{method:'POST',signal:current.signal,body:{jpeg,sampleConsent:true}});
       if (current!==job) return;
-      reply.querySelector('pre').textContent=lines.join('\n');
+      const {productOnly} = await import('./prescription.js?v=3');
+      if (current!==job) return;
+      const products = lines.map(productOnly).filter(Boolean);
+      if (!products.length) { info.textContent='Chưa đọc rõ tên thuốc. Hãy kiểm tra ảnh.'; return; }
+      reply.querySelector('pre').textContent=products.join('\n');
       reply.hidden=false;
       info.textContent='Đối chiếu với ảnh trước khi thay danh sách.';
     } catch {

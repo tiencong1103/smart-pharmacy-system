@@ -13,11 +13,11 @@ const SCALE = "(?:(?:tỉ|tỷ|ti|ty|triệu|trieu|nghìn|nghin|million|billion)
 const STRENGTH = new RegExp(`${NUMBER}\\s*${SCALE}${UNIT}(?:\\s*[+/]\\s*(?:${NUMBER}\\s*)?${SCALE}${UNIT})*(?:\\s*\\)\\s*/\\s*${NUMBER}\\s*${UNIT})?(?!\\p{L})`, "iu");
 const NUMBERING = /^[\s'"‘’“”]*\(?\s*(\d{1,2})(?:\s*[.,)/:]\s*|\s*-\s+|\s+(?=\p{L}))/u;
 const INSTRUCTION = /^(?:ngay\b|uong\b|sang\b|trua\b|chieu\b|toi\b|cach dung\b|lieu dung\b|sau an\b|truoc an\b|sau bua\b|truoc bua\b|moi\b|boi\b|nho\b|ngam\b|nhai\b|tiem\b|xit\b|sl\b|so luong\b)/;
-const HEADER = /^(?:[dp]on\s*thuoc|toa thuoc|ho(?: va)? ten|benh nhan|nguoi benh|doi tuong|tuoi|dia chi|chan doan|bac si|bs\b|ngay ke|loi dan|ghi chu|tai kham|phong kham|benh vien|trung tam y te|luu y|tong cong|thanh tien|so ngay|so dien thoai|hoat chat|thanh phan|ham luong|ten thuoc|stt\b)/;
+const HEADER = /^(?:[dp]on\s*thuoc|toa thuoc|ho(?: va)? ten|benh nhan|nguoi benh|doi tuong|tuoi|dia chi|chan [db]oan|ket qua kham|thi luc|(?:o )?ha[l1i] mat|mat (?:trai|phai)|[dbp]on thuoc|bac si|bs\b|ngay ke|loi dan|ghi chu|tai kham|phong kham|benh vien|trung tam y te|luu y|tong cong|thanh tien|so ngay|so dien thoai|hoat chat|thanh phan|ham luong|ten thuoc|stt\b)/;
 const VITALS = /^(?:sinh hieu|kham\b|can nang|chieu cao|nhip tho|nhiet do|mach\b|(?:ha|cn|lv|t)\s*[:.]?\s*\d)/;
 const ADVICE = /^(?:dung theo chi dan|neu co bat thuong|den benh vien|hoac lien he|theo so dien thoai|khi (?:tai kham|kham lai)|mang theo don|boi (?:sang|toi))/;
-const MEDICINE_START = /^(?:thuoc dieu tri|chi dinh (?:dung )?thuoc|danh sach thuoc|ten thuoc)\b/;
-const MEDICINE_END = /^(?:loi dan|ghi chu|hen tai kham|khi (?:tai kham|kham lai))\b/;
+const MEDICINE_START = /^(?:\d{1,2}[.):-]?\s*)?(?:[dbp]on\s*thuoc\s*$|toa thuoc\s*$|stt\s+.*ten thuoc|thuoc dieu tri|chi dinh (?:dung )?thuoc|danh sach thuoc|ten thuoc)\b/;
+const MEDICINE_END = /^(?:loi dan|loi hen|loi dan do|hen kham lai|ghi chu|hen tai kham|khi (?:tai kham|kham lai))\b/;
 const DOCUMENT_LABEL = /\b(?:(?:bo|so) y te|so ho so|ma (?:ho so|benh nhan|don thuoc)|so (?:the|bhyt|bhxh)|dien thoai|hotline|email|website|fax)\b|^(?:gioi tinh|nam sinh|can nang|chieu cao|huyet ap)(?:\s*[:=]|\s+\d)/;
 const ADDRESS = /^(?:(?:no\.?|so)\s*)?(?:\d+[\d/.-]*\s+)?(?:(?:duong|pho|ngo|ngach|hem|thon|ap|phuong|quan|huyen|thi tran|thi xa|thanh pho|tinh|khu pho|khu do thi|to dan pho|dia diem|co so|chi nhanh)\b|(?:d|p|q|h|tp|ng)\.\s*\p{L}|d\/?c\s*[:.])/u;
 const SCHEDULE = /^(?:(?:tu|den)\s+)?(?:thu\s*[2-7]\b|chu nhat\b|gio (?:kham|lam viec|mo cua)\b|lich (?:kham|lam viec)\b)/;
@@ -70,6 +70,17 @@ function datedLine(value) {
   return {medicine, footer: !medicine && signature, location: signature ? normalizeMedicine(location) : ''};
 }
 
+// Fold accents without changing offsets in NFC input. Cut before dosage numbers
+// so "mỗi lần 5 ml" never becomes the product's concentration.
+export function productOnly(value) {
+  const text = String(value).normalize('NFC').trim();
+  const folded = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
+  const match = folded.match(/(?:^|[\s,;:|–-]+)(?:ngay\s+uong|uong|nho\s+(?:vao|mat|hai|ca|moi|[12])|(?:hai|ca|[12])\s+mat|[a-z]?ngay\s*\d|[a-z]?gay\s+\d|moi\s+(?:lan|ngay|ben)|(?:sang|trua|chieu|toi)\s*\d|(?:truoc|sau)\s+(?:bua|an)|cach dung|lieu dung|\d+\s*(?:lan|giot|vien|nhat)\b)(?:\b|(?<=\d))/);
+  if (!match) return text;
+  const prefix = text.slice(0,match.index).trim();
+  return /\p{L}{3}/u.test(prefix) ? prefix : '';
+}
+
 function isDocumentLine(value) {
   const text = String(value || '').trim();
   const marker = rowMarker(text);
@@ -109,7 +120,7 @@ function readableMedicineName(name, wordConfidences) {
   const words = name.match(/\p{L}+/gu) || [];
   const shortCode = /^(?:[A-Z][A-Z\d-]{1,7}|\d{1,2}-[A-Z]{2,5})$/.test(name);
   if ((!words.some(word => word.length >= 3) && !shortCode) || /^[\d.,\s]+\s+\p{L}/u.test(name)
-    || /[$=!?<>\[\]{}|\\¤]/u.test(name) || /^(?:[.\s]*(?:mg|mcg|ml|iu|ui)\b)/i.test(name)) return false;
+    || /[€£$=!?<>\[\]{}|\\¤]/u.test(name) || /^(?:[.\s]*(?:mg|mcg|ml|iu|ui)\b)/i.test(name)) return false;
   let depth = 0;
   for (const char of name) {
     if (char === '(') depth++;
@@ -242,7 +253,7 @@ function prescriptionCandidates(data, section) {
   const source = medicineSectionLines(data, section).flatMap(line => {
     const text = datedLine(line.text)?.medicine || line.text;
     const parts = String(text || '').split(/\s+(?=[‘’'"“”]*\(?\d{1,2}\s*[.)/]\s+\p{L})/u).filter(text => text.trim());
-    return parts.filter(text => !isDocumentLine(text)).map(text => ({...line, text: cleanOcrLine(text), sharedBounds: line.sharedBounds || parts.length > 1}));
+    return parts.map(productOnly).filter(text => text && !isDocumentLine(text)).map(text => ({...line, text: cleanOcrLine(text), sharedBounds: line.sharedBounds || parts.length > 1}));
   });
   const lines = [];
   for (const line of source) {

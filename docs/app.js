@@ -1,4 +1,4 @@
-import { installPrescription } from "./rx.js?v=ai2";
+import { installPrescription } from "./rx.js?v=ai3";
 import { catalogLocation } from './pharmacy-catalog.js';
 import { readImage, loadImage } from './message-image.js';
 import { apiEnabled, apiRequest, allPages } from './api-client.js';

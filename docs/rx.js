@@ -1,4 +1,4 @@
-import { sampleReader } from "./rx-ai.js";
+import { sampleReader } from "./rx-ai.js?v=3";
 // Keep the image and draft in this tab only. Sending remains a separate user action.
 export function installPrescription(conversation) {
   const dialog = document.createElement('dialog');
@@ -16,6 +16,14 @@ export function installPrescription(conversation) {
         <input type="file" accept="image/*" capture="environment" hidden>
         <input type="file" accept="image/*" hidden>
         <div class="rx-actions"><button data-camera>Chụp ảnh</button><button data-pick>Chọn ảnh</button></div>
+        <details data-region hidden>
+          <summary>Chọn vùng đọc trên thiết bị</summary>
+          <p>Giữ phần tên thuốc và hàm lượng trong khung.</p>
+          <label>Mép trên <input type="range" min="0" max="95" value="0"></label>
+          <label>Mép dưới <input type="range" min="5" max="100" value="100"></label>
+          <canvas aria-label="Vùng đọc đã chọn"></canvas>
+          <button data-rescan>Đọc lại vùng này</button>
+        </details>
         <progress max="1" aria-label="Tiến độ đọc ảnh" hidden></progress>
         <button data-stop hidden>Dừng đọc</button>
         <p role="status" aria-live="polite"></p>
@@ -37,6 +45,28 @@ export function installPrescription(conversation) {
   const photo = get('img'), progress = get('progress'), status = get('.rx-file > [role=status]');
   const stop = get('[data-stop]'), note = get('[data-note]');
   const message = document.querySelector('#message-input');
+  const region = get('[data-region]'), preview = region.querySelector('canvas');
+  const [upper, lower] = region.querySelectorAll('input');
+  function drawRegion() {
+    if (!photo.naturalWidth) return;
+    const y = Math.floor(photo.naturalHeight * upper.valueAsNumber / 100);
+    const height = Math.max(1, Math.ceil(photo.naturalHeight * lower.valueAsNumber / 100) - y);
+    const scale = Math.min(1, 3000 / Math.max(photo.naturalWidth,height), Math.sqrt(4000000/(photo.naturalWidth*height)));
+    preview.width = Math.max(1, Math.round(photo.naturalWidth*scale));
+    preview.height = Math.max(1, Math.round(height*scale));
+    preview.getContext('2d').drawImage(photo,0,y,photo.naturalWidth,height,0,0,preview.width,preview.height);
+  }
+  upper.oninput = () => { upper.value = Math.min(+upper.value,+lower.value-5); drawRegion(); };
+  lower.oninput = () => { lower.value = Math.max(+lower.value,+upper.value+5); drawRegion(); };
+  region.ontoggle = () => { if (region.open) drawRegion(); };
+  photo.onload = () => { region.hidden = false; if (region.open) drawRegion(); };
+  get('[data-rescan]').onclick = () => {
+    if (text.value.trim() && !confirm('Thay danh sách bằng kết quả đọc lại nếu nhận ra thuốc?')) return;
+    cancel();
+    sample.clear();
+    drawRegion();
+    scan(preview);
+  };
   const triggers = [];
   let operation, target;
   function update() {
@@ -77,6 +107,11 @@ export function installPrescription(conversation) {
     sample.clear();
     if (photo.src) URL.revokeObjectURL(photo.src);
     photo.removeAttribute('src');
+    region.hidden = true;
+    region.open = false;
+    upper.value = 0;
+    lower.value = 100;
+    preview.width = preview.height = 1;
     photo.hidden = true;
   }
   function reset() {
@@ -108,27 +143,31 @@ export function installPrescription(conversation) {
     clearPhoto();
     photo.src = URL.createObjectURL(file);
     photo.hidden = false;
+    scan(file);
+  };
+  async function scan(file) {
     const job = operation = new AbortController();
     checked.checked = false;
     progress.value = 0;
     update();
     status.textContent = 'Đang chuẩn bị đọc ảnh…';
     try {
-      const { readPrescriptionImage, medicineLabel } = await import('./prescription.js');
+      const { readPrescriptionImage, medicineLabel } = await import('./prescription.js?v=3');
       job.signal.throwIfAborted();
-      const rows = await readPrescriptionImage(file,{signal:job.signal,onProgress(value) {
+      const found = await readPrescriptionImage(file,{signal:job.signal,onProgress(value) {
         if (job !== operation) return;
         progress.value = value;
         status.textContent = 'Đang đọc đơn… ' + Math.round(value*100) + '%';
       }});
       if (job !== operation) return;
+      const rows = found.filter(row => row.confidence == null || row.confidence >= 40);
       if (!rows.length) {
-        status.textContent = 'Không nhận ra tên thuốc. Hãy thử ảnh rõ hơn hoặc nhập tay. Danh sách cũ được giữ nguyên.';
+        status.textContent = 'Chưa đọc rõ tên thuốc. Chọn riêng vùng bảng thuốc, chụp gần hơn hoặc nhập tay. Danh sách cũ được giữ nguyên.';
         return;
       }
       text.value = rows.map(medicineLabel).join('\n');
       const review = rows.flatMap((r,i) => r.needsReview ? [i+1] : []);
-      status.textContent = 'Đọc được ' + rows.length + ' dòng.' + (review.length ? ' Kiểm tra kỹ dòng ' + review.join(', ') + '.' : ' Hãy đối chiếu với ảnh.');
+      status.textContent = (found.length > rows.length ? 'Đã bỏ qua dòng khó đọc. ' : '') + 'Đọc trên thiết bị được ' + rows.length + ' dòng.' + (review.length ? ' Kiểm tra kỹ dòng ' + review.join(', ') + '.' : ' Hãy đối chiếu với ảnh.');
     } catch {
       if (operation === job) status.textContent = 'Chưa đọc được ảnh. Kiểm tra mạng, thử ảnh khác hoặc nhập tay.';
     } finally {

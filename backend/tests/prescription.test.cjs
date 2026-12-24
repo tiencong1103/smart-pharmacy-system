@@ -535,3 +535,16 @@ test('advice appended after the amount does not remove the actual medicine', asy
     {name:'Vitamin C',strength:'500mg'},{name:'Grandaxin',strength:'50mg'},
   ]);
 });
+
+test('eye prescription excludes corrupted headings and administration schedules',async()=>{
+  const {parsePrescriptionMedicines,productOnly}=await parser;
+  assert.deepEqual(parsePrescriptionMedicines(`2. CHẨN BOAN: 2 mắt
+3. BƠN THUỐC
+STT Hoạt chất Tên thuốc SL
+1. SampleOne 0,5% Nhỏ hai mắt ngày 4 lần, mỗi lần 1 giọt
+2. SampleTwo 0,1%
+3. ô hal mắt sgày 4 the, mb pe
+€CMíus 032%`),[{name:'SampleOne',strength:'0.5%'},{name:'SampleTwo',strength:'0.1%'}]);
+  assert.equal(productOnly('Sample 10mg ngày uống 2 lần'),'Sample 10mg');
+  assert.equal(productOnly('Mỗi lần 5 ml'),'');
+});

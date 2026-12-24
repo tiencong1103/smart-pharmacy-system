@@ -45,3 +45,7 @@
 .rx-sample pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
 .rx-editor .rx-file .rx-sample p{display:block;margin:8px 0}
 .rx-body>section{min-width:0}
+.rx-file [data-region]{margin:12px 0;color:#096874;font-size:14px}
+.rx-file [data-region] summary{cursor:pointer;font-weight:600}
+.rx-file [data-region] input{display:block;width:100%;accent-color:#096874}
+.rx-file [data-region] canvas{display:block;width:100%;height:auto;margin:12px 0}
