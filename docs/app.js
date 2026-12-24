@@ -1,4 +1,3 @@
-import { installPrescription } from "./rx.js?v=manual1";
 import { catalogLocation } from './pharmacy-catalog.js';
 import { readImage, loadImage } from './message-image.js';
 import { apiEnabled, apiRequest, allPages } from './api-client.js';
@@ -468,6 +467,5 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
 
   window.addEventListener('storage',e=>{if(e.key===STORE.profile||e.key?.startsWith('sp_demo_customer_profile:'))renderProfile();if(e.key===STORE.chats){state.conversations=jsonRead(STORE.chats,[]);if(state.conversation)state.conversation=state.conversations.find(c=>c.id===state.conversation.id)||state.conversation;renderConversations();renderMessages();}});
   }
-  installPrescription(() => state.conversation);
   parseRoute();
 })();
