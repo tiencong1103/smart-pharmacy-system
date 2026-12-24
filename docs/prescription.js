@@ -1,3 +1,7 @@
+// OCR runs in the browser. Only the engine/language files are downloaded; the image stays local.
+const CDN = "https://cdn.jsdelivr.net/npm/";
+let libraryPromise;
+
 export function normalizeMedicine(value) {
   return String(value || "").toLowerCase().normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/\s+/g, " ").trim();
@@ -9,11 +13,11 @@ const SCALE = "(?:(?:tỉ|tỷ|ti|ty|triệu|trieu|nghìn|nghin|million|billion)
 const STRENGTH = new RegExp(`${NUMBER}\\s*${SCALE}${UNIT}(?:\\s*[+/]\\s*(?:${NUMBER}\\s*)?${SCALE}${UNIT})*(?:\\s*\\)\\s*/\\s*${NUMBER}\\s*${UNIT})?(?!\\p{L})`, "iu");
 const NUMBERING = /^[\s'"‘’“”]*\(?\s*(\d{1,2})(?:\s*[.,)/:]\s*|\s*-\s+|\s+(?=\p{L}))/u;
 const INSTRUCTION = /^(?:ngay\b|uong\b|sang\b|trua\b|chieu\b|toi\b|cach dung\b|lieu dung\b|sau an\b|truoc an\b|sau bua\b|truoc bua\b|moi\b|boi\b|nho\b|ngam\b|nhai\b|tiem\b|xit\b|sl\b|so luong\b)/;
-const HEADER = /^(?:[dp]on\s*thuoc|toa thuoc|ho(?: va)? ten|benh nhan|nguoi benh|doi tuong|tuoi|dia chi|chan [db]oan|ket qua kham|thi luc|(?:o )?ha[l1i] mat|mat (?:trai|phai)|[dbp]on thuoc|bac si|bs\b|ngay ke|loi dan|ghi chu|tai kham|phong kham|benh vien|trung tam y te|luu y|tong cong|thanh tien|so ngay|so dien thoai|hoat chat|thanh phan|ham luong|ten thuoc|stt\b)/;
+const HEADER = /^(?:[dp]on\s*thuoc|toa thuoc|ho(?: va)? ten|benh nhan|nguoi benh|doi tuong|tuoi|dia chi|chan doan|bac si|bs\b|ngay ke|loi dan|ghi chu|tai kham|phong kham|benh vien|trung tam y te|luu y|tong cong|thanh tien|so ngay|so dien thoai|hoat chat|thanh phan|ham luong|ten thuoc|stt\b)/;
 const VITALS = /^(?:sinh hieu|kham\b|can nang|chieu cao|nhip tho|nhiet do|mach\b|(?:ha|cn|lv|t)\s*[:.]?\s*\d)/;
 const ADVICE = /^(?:dung theo chi dan|neu co bat thuong|den benh vien|hoac lien he|theo so dien thoai|khi (?:tai kham|kham lai)|mang theo don|boi (?:sang|toi))/;
-const MEDICINE_START = /^(?:\d{1,2}[.):-]?\s*)?(?:[dbp]on\s*thuoc\s*$|toa thuoc\s*$|stt\s+.*ten thuoc|thuoc dieu tri|chi dinh (?:dung )?thuoc|danh sach thuoc|ten thuoc)\b/;
-const MEDICINE_END = /^(?:loi dan|loi hen|loi dan do|hen kham lai|ghi chu|hen tai kham|khi (?:tai kham|kham lai))\b/;
+const MEDICINE_START = /^(?:thuoc dieu tri|chi dinh (?:dung )?thuoc|danh sach thuoc|ten thuoc)\b/;
+const MEDICINE_END = /^(?:loi dan|ghi chu|hen tai kham|khi (?:tai kham|kham lai))\b/;
 const DOCUMENT_LABEL = /\b(?:(?:bo|so) y te|so ho so|ma (?:ho so|benh nhan|don thuoc)|so (?:the|bhyt|bhxh)|dien thoai|hotline|email|website|fax)\b|^(?:gioi tinh|nam sinh|can nang|chieu cao|huyet ap)(?:\s*[:=]|\s+\d)/;
 const ADDRESS = /^(?:(?:no\.?|so)\s*)?(?:\d+[\d/.-]*\s+)?(?:(?:duong|pho|ngo|ngach|hem|thon|ap|phuong|quan|huyen|thi tran|thi xa|thanh pho|tinh|khu pho|khu do thi|to dan pho|dia diem|co so|chi nhanh)\b|(?:d|p|q|h|tp|ng)\.\s*\p{L}|d\/?c\s*[:.])/u;
 const SCHEDULE = /^(?:(?:tu|den)\s+)?(?:thu\s*[2-7]\b|chu nhat\b|gio (?:kham|lam viec|mo cua)\b|lich (?:kham|lam viec)\b)/;
@@ -66,17 +70,6 @@ function datedLine(value) {
   return {medicine, footer: !medicine && signature, location: signature ? normalizeMedicine(location) : ''};
 }
 
-// Fold accents without changing offsets in NFC input. Cut before dosage numbers
-// so "mỗi lần 5 ml" never becomes the product's concentration.
-export function productOnly(value) {
-  const text = String(value).normalize('NFC').trim();
-  const folded = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
-  const match = folded.match(/(?:^|[\s,;:|–-]+)(?:ngay\s+uong|uong|nho\s+(?:vao|mat|hai|ca|moi|[12])|(?:hai|ca|[12])\s+mat|[a-z]?ngay\s*\d|[a-z]?gay\s+\d|moi\s+(?:lan|ngay|ben)|(?:sang|trua|chieu|toi)\s*\d|(?:truoc|sau)\s+(?:bua|an)|cach dung|lieu dung|\d+\s*(?:lan|giot|vien|nhat)\b)(?:\b|(?<=\d))/);
-  if (!match) return text;
-  const prefix = text.slice(0,match.index).trim();
-  return /\p{L}{3}/u.test(prefix) ? prefix : '';
-}
-
 function isDocumentLine(value) {
   const text = String(value || '').trim();
   const marker = rowMarker(text);
@@ -116,7 +109,7 @@ function readableMedicineName(name, wordConfidences) {
   const words = name.match(/\p{L}+/gu) || [];
   const shortCode = /^(?:[A-Z][A-Z\d-]{1,7}|\d{1,2}-[A-Z]{2,5})$/.test(name);
   if ((!words.some(word => word.length >= 3) && !shortCode) || /^[\d.,\s]+\s+\p{L}/u.test(name)
-    || /[€£$=!?<>\[\]{}|\\¤]/u.test(name) || /^(?:[.\s]*(?:mg|mcg|ml|iu|ui)\b)/i.test(name)) return false;
+    || /[$=!?<>\[\]{}|\\¤]/u.test(name) || /^(?:[.\s]*(?:mg|mcg|ml|iu|ui)\b)/i.test(name)) return false;
   let depth = 0;
   for (const char of name) {
     if (char === '(') depth++;
@@ -249,7 +242,7 @@ function prescriptionCandidates(data, section) {
   const source = medicineSectionLines(data, section).flatMap(line => {
     const text = datedLine(line.text)?.medicine || line.text;
     const parts = String(text || '').split(/\s+(?=[‘’'"“”]*\(?\d{1,2}\s*[.)/]\s+\p{L})/u).filter(text => text.trim());
-    return parts.map(productOnly).filter(text => text && !isDocumentLine(text)).map(text => ({...line, text: cleanOcrLine(text), sharedBounds: line.sharedBounds || parts.length > 1}));
+    return parts.filter(text => !isDocumentLine(text)).map(text => ({...line, text: cleanOcrLine(text), sharedBounds: line.sharedBounds || parts.length > 1}));
   });
   const lines = [];
   for (const line of source) {
@@ -464,4 +457,184 @@ export function matchesMedicine(requested, stock) {
   const strength = normalizeStrength(stock.strength || medicine.strength);
   return normalizedMedicineName(requested.name) === normalizedMedicineName(medicine.name) &&
     (!requested.strength || normalizeStrength(requested.strength) === strength);
+}
+
+export async function preparePrescriptionImage(file, signal) {
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  try {
+    signal.throwIfAborted();
+    // Aim for readable text while bounding memory use on phones, even for large camera photos.
+    const scale = Math.min(3, Math.max(1, 1800 / bitmap.width),
+      3000 / Math.max(bitmap.width, bitmap.height), Math.sqrt(4000000 / (bitmap.width * bitmap.height)));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const enhanced = document.createElement("canvas");
+    enhanced.width = width; enhanced.height = height;
+    const ctx = enhanced.getContext("2d", { willReadFrequently: true });
+    ctx.fillStyle = "white"; ctx.fillRect(0, 0, width, height);
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    const natural = document.createElement('canvas');
+    natural.width = width; natural.height = height;
+    natural.getContext('2d').drawImage(enhanced, 0, 0);
+    const image = ctx.getImageData(0, 0, width, height);
+    const gray = new Uint8Array(width * height);
+    const histogram = new Uint32Array(256);
+    for (let i = 0; i < gray.length; i++) {
+      gray[i] = Math.round(image.data[i * 4] * 0.299 + image.data[i * 4 + 1] * 0.587 + image.data[i * 4 + 2] * 0.114);
+      histogram[gray[i]]++;
+    }
+    let low = 0, high = 255, count = 0;
+    while (low < 255 && count + histogram[low] < gray.length * 0.01) count += histogram[low++];
+    count = 0;
+    while (high > low && count + histogram[high] < gray.length * 0.005) count += histogram[high--];
+    const range = Math.max(30, high - low);
+    if (high > low) {
+      for (let i = 0; i < gray.length; i++) gray[i] = Math.max(0, Math.min(255, Math.round((gray[i] - low) * 255 / range)));
+    }
+    // Mild edge enhancement helps small print without discarding grayscale details.
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = y * width + x;
+        const neighbours = gray[y * width + Math.max(0, x - 1)] + gray[y * width + Math.min(width - 1, x + 1)] +
+          gray[Math.max(0, y - 1) * width + x] + gray[Math.min(height - 1, y + 1) * width + x];
+        const value = Math.max(0, Math.min(255, Math.round(gray[i] * 1.6 - neighbours * 0.15)));
+        image.data[i * 4] = image.data[i * 4 + 1] = image.data[i * 4 + 2] = value;
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+    // Local thresholding provides an independent reading for photos with shadows/uneven lighting.
+    const stride = width + 1;
+    const integral = new Uint32Array(stride * (height + 1));
+    for (let y = 0; y < height; y++) {
+      let sum = 0;
+      for (let x = 0; x < width; x++) {
+        sum += gray[y * width + x];
+        integral[(y + 1) * stride + x + 1] = integral[y * stride + x + 1] + sum;
+      }
+    }
+    const radius = Math.max(12, Math.round(width / 50));
+    for (let y = 0; y < height; y++) {
+      const top = Math.max(0, y - radius), bottom = Math.min(height, y + radius + 1);
+      for (let x = 0; x < width; x++) {
+        const left = Math.max(0, x - radius), right = Math.min(width, x + radius + 1);
+        const mean = (integral[bottom * stride + right] - integral[top * stride + right] -
+          integral[bottom * stride + left] + integral[top * stride + left]) / ((bottom - top) * (right - left));
+        const i = y * width + x;
+        image.data[i * 4] = image.data[i * 4 + 1] = image.data[i * 4 + 2] = gray[i] < mean - 12 ? 0 : 255;
+      }
+    }
+    const binary = document.createElement("canvas");
+    binary.width = width; binary.height = height;
+    binary.getContext("2d").putImageData(image, 0, 0);
+    signal.throwIfAborted();
+    return { enhanced, binary, natural };
+  } finally {
+    bitmap.close();
+  }
+}
+
+function loadLibrary() {
+  if (!libraryPromise) {
+    libraryPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      const timer = setTimeout(() => fail(), 25000);
+      const fail = () => {
+        clearTimeout(timer);
+        script.remove();
+        libraryPromise = null;
+        reject(new Error("Không tải được công cụ đọc ảnh. Hãy thử lại hoặc nhập tên thuốc."));
+      };
+      script.src = `${CDN}tesseract.js@5.1.1/dist/tesseract.min.js`;
+      script.onload = () => {
+        clearTimeout(timer);
+        if (window.Tesseract?.createWorker) resolve(window.Tesseract);
+        else fail();
+      };
+      script.onerror = fail;
+      document.head.append(script);
+    });
+  }
+  return libraryPromise;
+}
+
+function abortable(promise, signal) {
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    if (signal.aborted) return abort();
+    signal.addEventListener("abort", abort, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+  });
+}
+
+export async function readPrescriptionImage(file, { signal, onProgress = () => {}, onText = () => {} }) {
+  const timeoutSignal = AbortSignal.timeout(90000);
+  const operation = AbortSignal.any([...(signal ? [signal] : []), timeoutSignal]);
+  let worker;
+  let finished = false;
+  let images;
+  let pass = 0;
+  const totalPasses = 5;
+  let reportedProgress = 0;
+  const progress = value => {
+    reportedProgress = Math.max(reportedProgress, Math.min(1, value));
+    onProgress(reportedProgress);
+  };
+  try {
+    images = await preparePrescriptionImage(file, operation);
+    const { createWorker } = await abortable(loadLibrary(), operation);
+    let rejectWorkerError;
+    const workerError = new Promise((_, reject) => { rejectWorkerError = reject; });
+    // A worker that finishes initializing after cancellation must also be released.
+    // Tesseract downloads vie/eng LSTM data from its official @tesseract.js-data packages on jsDelivr.
+    const creating = createWorker("vie+eng", 1, {
+      workerPath: `${CDN}tesseract.js@5.1.1/dist/worker.min.js`,
+      corePath: `${CDN}tesseract.js-core@5.1.1`,
+      // Tesseract already rejects the job promise; avoid an additional uncaught browser error.
+      errorHandler: error => rejectWorkerError(new Error(String(error))),
+      logger: event => {
+        if (!operation.aborted && event.status === "recognizing text") progress((pass + event.progress) / totalPasses);
+      },
+    }).then(created => {
+      if (operation.aborted || finished) {
+        void created.terminate();
+        throw operation.reason || new DOMException("Đã dừng đọc ảnh", "AbortError");
+      }
+      worker = created;
+      return created;
+    });
+    await abortable(Promise.race([creating, workerError]), operation);
+    const recognize = (image, segmentation, options = {}) => abortable(Promise.race([worker.recognize(image, {
+      rotateAuto: true, tessedit_pageseg_mode: segmentation,
+      preserve_interword_spaces: "1", user_defined_dpi: "300", ...options,
+    }), workerError]), operation);
+    const readings = [];
+    const addReading = data => {
+      readings.push(data);
+      onText(readings.map((reading, index) => `Lần đọc ${index+1}\n${reading.text || sourceLines(reading).map(line => line.text).join('\n')}`).join('\n\n'));
+      progress((pass+1) / totalPasses);
+    };
+    const variants = [[images.enhanced, '3'], [images.natural, '11'], [images.binary, '6']];
+    for (pass = 0; pass < variants.length; pass++) {
+      operation.throwIfAborted();
+      const data = (await recognize(...variants[pass])).data;
+      addReading(data);
+    }
+    const region = medicineRectangle(readings, images.enhanced.width, images.enhanced.height);
+    if (region) {
+      for (const image of [images.enhanced, images.natural]) {
+        operation.throwIfAborted();
+        addReading((await recognize(image, '6', region)).data);
+        pass++;
+      }
+    }
+    progress(1);
+    return selectPrescriptionReadings(readings);
+  } finally {
+    finished = true;
+    if (worker) await worker.terminate();
+    if (images) {
+      for (const canvas of Object.values(images)) canvas.width = canvas.height = 1;
+    }
+  }
 }

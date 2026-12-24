@@ -398,7 +398,7 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
     }
     const demoCustomer=jsonRead(STORE.profile,{}),identity={customerName:demoCustomer?.name||'Khách hàng',customerEmail:demoCustomer?.email||'',customerAvatar:demoCustomer?.avatar||''};
     let c=state.conversations.find(x=>x.pharmacyId===p.id);if(!c){c={id:`demo-${p.id}`,pharmacyId:p.id,pharmacyName:p.name,address:p.address,messages:[],updatedAt:new Date().toISOString(),...identity};state.conversations.unshift(c);}else Object.assign(c,identity);saveChats();
-    routeLink('messages');selectConversation(c);
+    state.conversation=c;routeLink('messages');setTimeout(()=>selectConversation(c),0);
   }
   function renderConversations() {
     const root=$('[data-conversations]');root.replaceChildren();const q=$('.conversation-search input').value.trim().toLocaleLowerCase('vi');
@@ -412,15 +412,7 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
     }
     $('[data-demo-chip]').hidden=false;setStatus('[data-chat-status]','DEMO · Hội thoại và ảnh chỉ lưu trên thiết bị này; nhà thuốc có thể xem trong Hộp thư trên cùng trình duyệt.','warning');
   }
-  const chatDrafts = new Map();
-  function selectConversation(c) {
-    const input = $('#message-input');
-    if (state.conversation?.id !== c.id) {
-      if (state.conversation) chatDrafts.set(state.conversation.id,input.value);
-      input.value = chatDrafts.get(c.id) || '';
-      clearAttachment();
-    }
-    state.conversation=c;updateSend();$('.chat-panel').closest('[data-messenger]').dataset.chatOpen='true';$('[data-chat-title]').textContent=c.pharmacyName;$('[data-chat-subtitle]').textContent=c.address||'Hội thoại demo lưu trên thiết bị';const link=$('[data-chat-detail]');link.hidden=false;link.onclick=e=>{e.preventDefault();const p=state.pharmacies.find(x=>x.id===c.pharmacyId);if(p)renderDetail(p);else routeLink('search');};$('[data-message-form] textarea').disabled=false;renderMessages();renderConversations(); }
+  function selectConversation(c) { state.conversation=c;$('.chat-panel').closest('[data-messenger]').dataset.chatOpen='true';$('[data-chat-title]').textContent=c.pharmacyName;$('[data-chat-subtitle]').textContent=c.address||'Hội thoại demo lưu trên thiết bị';const link=$('[data-chat-detail]');link.hidden=false;link.onclick=e=>{e.preventDefault();const p=state.pharmacies.find(x=>x.id===c.pharmacyId);if(p)renderDetail(p);else routeLink('search');};$('[data-message-form] textarea').disabled=false;renderMessages();renderConversations(); }
   function renderMessages() {const root=$('[data-messages]');root.replaceChildren();const msgs=state.conversation?.messages||[];if(!msgs.length){const empty=document.createElement('div');empty.className='empty-state';const h=document.createElement('h2');h.textContent='Bắt đầu cuộc trò chuyện';const p=document.createElement('p');p.textContent=apiEnabled?'Gửi tin nhắn đầu tiên cho nhà thuốc.':'Đây là mô phỏng frontend. Nhà thuốc xem tin nhắn trong Hộp thư trên cùng trình duyệt.';empty.append(h,p);root.append(empty);return;}msgs.forEach(m=>appendMessage(m));root.scrollTop=root.scrollHeight;}
   function appendMessage(m) {const root=$('[data-messages]'),bubble=document.createElement('article');bubble.className='message'+(m.from==='pharmacy'?'':' is-own');if(m.text){const body=document.createElement('div');body.textContent=m.text;bubble.append(body);}if(m.image || m.imageId){const img=document.createElement('img');img.className='message-image';if(m.imageId)loadImage(img,m.imageId);else img.src=m.image;img.alt=m.imageName||'Ảnh demo';img.addEventListener('click',()=>openImage(img.src,img.alt));bubble.append(img);}const time=document.createElement('time');time.textContent=new Date(m.createdAt).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});bubble.append(time);root.append(bubble);}
   $('.conversation-search input').addEventListener('input',renderConversations);$('[data-refresh-conversations]').addEventListener('click',()=>{if(apiEnabled)return refreshChat().catch(chatError);state.conversations=jsonRead(STORE.chats,[]);renderConversations();});
@@ -433,11 +425,8 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
   installEnterToSend($('#message-input'), $('[data-message-form]'));
   $('#message-input').addEventListener('input',updateSend);
   $('[data-message-form]').addEventListener('submit',async e=>{e.preventDefault();if(!state.conversation)return;const text=$('#message-input').value.trim(),file=state.attachment?.file;if(!text&&!file)return;if (apiEnabled) {
-      const recipient = state.conversation.id;
       try {
-        await apiRequest('/api/messaging/threads/' + recipient + '/messages', { method: 'POST', body: { body: text, image: await readImage(file) } });
-        chatDrafts.delete(recipient);
-        if (state.conversation?.id !== recipient) return;
+        await apiRequest('/api/messaging/threads/' + state.conversation.id + '/messages', { method: 'POST', body: { body: text, image: await readImage(file) } });
         $('#message-input').value = '';
         clearAttachment();
         await refreshChat();
