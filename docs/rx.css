@@ -3,24 +3,17 @@
 .rx-launch:hover,.rx-editor button:not(.button):hover{background:#d9eeec}
 .chat-panel .rx-launch{align-self:flex-start;margin:6px 12px;padding:7px 12px;font-size:13px}
 #view-search .rx-launch{margin-bottom:14px}
-.rx-editor{margin:auto;width:min(810px,94vw);max-height:92dvh;overflow:auto;border:0;padding:0;border-radius:20px;background:#fff;color:#1f3038;box-shadow:0 20px 90px #112f4140}
+.rx-editor{margin:auto;width:min(560px,94vw);max-height:92dvh;overflow:auto;border:0;padding:0;border-radius:20px;background:#fff;color:#1f3038;box-shadow:0 20px 90px #112f4140}
 .rx-editor::backdrop{background:#102c3980}
 .rx-editor [hidden]{display:none}
-.rx-editor header,.rx-editor footer,.rx-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.rx-editor header,.rx-editor footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .rx-editor header,.rx-editor footer{padding:18px 24px}
 .rx-editor header{border-bottom:1px solid #e2ebed}
 .rx-editor h2{margin:5px 0 0;font-size:23px;letter-spacing:-.6px}
 .rx-editor h3,.rx-list>label:first-child{margin:10px 0 0;font-size:17px;font-weight:700}
 .rx-editor p{font-size:13px;line-height:1.55;color:#526970;margin:6px 0 14px}
 .rx-editor p:empty{display:none}
-.rx-body{display:grid;grid-template-columns: .95fr 1.15fr;padding:24px;gap:24px}
-.rx-file{background:#f2f9f9;border:1px dashed #90bfbe;padding:20px 14px;text-align:center;align-content:center;border-radius:15px}
-.rx-file svg{color:#0d7480}
-.rx-file img{width:100%;max-height:300px;object-fit:contain;margin-bottom:10px}
-.rx-file:has(img:not([hidden])) :is(svg,h3,h3+p){display:none}
-.rx-actions{justify-content:center;flex-wrap:wrap}
-.rx-file progress{accent-color:#0d7480;width:100%;margin:12px 0}
-.rx-file p[role]{margin:12px 0 0;color:#105964}
+.rx-body{padding:24px;}
 .rx-editor textarea{box-sizing:border-box;background:white;color:inherit;font:inherit;line-height:1.65;border:1px solid #c7dadd;padding:12px;width:100%;resize:vertical;border-radius:10px}
 .rx-editor textarea:focus{outline:2px solid #80c6c5}
 .rx-check{display:flex;align-items:flex-start;gap:9px;font-size:14px;font-weight:600}
@@ -29,23 +22,10 @@
 .rx-editor button:disabled{opacity:.5;cursor:not-allowed}
 .rx-editor p[data-note]{color:#a62c34;margin-top:8px}
 @media(max-width:680px){
- .rx-body{grid-template-columns:1fr;padding:14px;gap:18px}
+ .rx-body{padding:14px;}
  .rx-editor header,.rx-editor footer{padding:14px}
  .rx-editor h2{font-size:20px}
  .rx-editor textarea{font-size:16px}
  .rx-editor footer{background:white}
  .rx-editor footer button{padding:10px;font-size:13px}
 }
-.rx-sample{margin-top:16px;text-align:left;font-size:13px;line-height:1.55}
-.rx-sample summary{cursor:pointer;color:#096874;font-weight:700}
-.rx-sample label{display:block;margin:8px 0}
-.rx-sample input{accent-color:#0d7480;vertical-align:middle}
-.rx-sample input[type=range]{width:100%}
-.rx-sample canvas{width:100%;display:block;border:1px solid #d2e4e4}
-.rx-sample pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
-.rx-editor .rx-file .rx-sample p{display:block;margin:8px 0}
-.rx-body>section{min-width:0}
-.rx-file [data-region]{margin:12px 0;color:#096874;font-size:14px}
-.rx-file [data-region] summary{cursor:pointer;font-weight:600}
-.rx-file [data-region] input{display:block;width:100%;accent-color:#096874}
-.rx-file [data-region] canvas{display:block;width:100%;height:auto;margin:12px 0}
