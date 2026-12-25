@@ -16,12 +16,6 @@ PharmaLink giúp khách hàng tìm nhà thuốc gần mình, xem đường đi, 
 
 Chỉ sử dụng dữ liệu giả khi trình diễn, đặc biệt với thông tin sức khỏe, ảnh, địa chỉ và hóa đơn. Không dùng mật khẩu cá nhân cho tài khoản thử nghiệm.
 
-## Sơ đồ giao diện
-
-![Sơ đồ các màn hình và hộp thoại cho khách hàng, chủ nhà thuốc và quản trị viên](diagrams/giao-dien.png)
-
-[Ảnh gốc](diagrams/giao-dien.png) · [PDF một trang](diagrams/giao-dien.pdf) · [PowerPoint chỉnh sửa được](diagrams/giao-dien.pptx)
-
 ## Kịch bản trình diễn
 
 1. **Tạo hồ sơ nhà thuốc.** Chủ nhà thuốc đăng ký, mở **Thông tin hiệu thuốc**, nhập thông tin liên hệ, ghim vị trí, đính kèm ảnh mẫu và gửi hồ sơ. Ghim bản đồ quyết định vị trí tìm kiếm theo bán kính.
@@ -79,7 +73,6 @@ Trong thư mục `backend`, chạy `npm test` cho các bộ kiểm thử Node.js
 | [docs/pharmacy/](docs/pharmacy/) | Khu vực chủ nhà thuốc |
 | [docs/admin/](docs/admin/) | Khu vực quản trị |
 | [backend/](backend/) | API Node.js, xác thực, danh mục, nghiệp vụ và kiểm thử |
-| [diagrams/](diagrams/) | Sơ đồ giao diện để trình chiếu và in |
 
 GitHub Pages dùng nhánh `main`, thư mục `/docs`. Bản đồ sử dụng Leaflet và dữ liệu OpenStreetMap. Tra cứu địa chỉ, tìm địa điểm và chỉ đường phụ thuộc vào kết nối đến Nominatim, Overpass và OSRM.
 
